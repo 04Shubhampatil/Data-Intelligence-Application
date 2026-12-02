@@ -9,12 +9,12 @@ const FIELD_LABELS: Record<string, string> = {
   whatsapp: "WhatsApp", personalEmail: "Personal email",
   aadhaarLast4: "Aadhaar (last 4 digits)", aadhaarName: "Name as on Aadhaar", pan: "PAN", panName: "Name as on PAN", panFatherName: "Father's name as on PAN",
   bank: "Bank", branch: "Branch", accountHolder: "Account holder", accountNumber: "Account no.", ifsc: "IFSC", upi: "UPI ID",
-  uan: "UAN", previousPfNo: "Previous PF no.", previousEmployer: "Previous employer", pfExitDate: "PF exit date", pfNomineeName: "PF nominee",
+  uan: "UAN", pfNo: "PF no.", previousPfNo: "Previous PF no.", previousEmployer: "Previous employer", pfExitDate: "PF exit date", pfNomineeName: "PF nominee",
   pfNomineeDob: "PF nominee DOB", nomineeRelationship: "Nominee relationship", pfDeductionChoice: "PF deduction choice", esicCovered: "Covered under ESIC",
   esicIpNo: "ESIC IP no.", previousEsicCode: "Previous employer ESIC code",
   fatherName: "Father's name", fatherDob: "Father's DOB", fatherOccupation: "Father's occupation", motherName: "Mother's name", motherDob: "Mother's DOB",
   motherOccupation: "Mother's occupation", spouseName: "Spouse", spouseOccupation: "Spouse occupation", childrenCount: "No. of children", dependants: "Dependants",
-  religion: "Religion", category: "Category", caste: "Caste", subCaste: "Sub-caste", casteCertificateIssuedBy: "Caste certificate issued by", disability: "Disability",
+  religion: "Religion", category: "Category", caste: "Caste", subCaste: "Sub-caste", hasCasteCertificate: "Has caste certificate", casteCertificateIssuedBy: "Caste certificate issued by", disability: "Disability",
 };
 
 function Value({ v }: { v: unknown }) {
@@ -40,7 +40,7 @@ function GroupBody({ g }: { g: Extract<GroupView, { state: "ok" }> }) {
       )}
       {lists.map(([k, rows]) => (
         <div key={k} className="overflow-x-auto">
-          <p className="mb-1 text-xs font-semibold text-muted-foreground">{k === "others" ? "Other identity documents" : k === "children" ? "Children" : k === "previous" ? "Previous employers" : k}</p>
+          <p className="mb-1 text-xs font-semibold text-muted-foreground">{k === "others" ? "Other identity documents" : k === "children" ? "Children" : k === "previous" ? "Previous employers" : k === "previousEmployers" ? "Previous employers (EPFO no. · EPF exit processed · ESIC code)" : k}</p>
           <table className="w-full min-w-[420px] text-sm">
             <tbody className="divide-y">
               {rows.map((r, i) => (

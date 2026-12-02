@@ -3,6 +3,8 @@ import type { Permission } from "@di/db/permissions";
 import { BASE_PATH, stripBase, withBase } from "./lib/base-path";
 
 const PUBLIC_PATHS = ["/login"];
+/** Open to everyone, signed in or not: the public candidate registration form. */
+const OPEN_PATHS = ["/register"];
 
 export function isPublicPath(pathname: string) {
   return PUBLIC_PATHS.some((p) => pathname === p || pathname.startsWith(`${p}/`));
@@ -27,6 +29,7 @@ export const authConfig = {
       const pathname = stripBase(request.nextUrl.pathname);
       if (pathname.startsWith("/api/auth") || pathname === "/api/health") return true; // health check must stay public
       if (pathname === "/session-ended") return true; // clears a stale session; must never bounce
+      if (OPEN_PATHS.some((p) => pathname === p || pathname.startsWith(`${p}/`))) return true;
       const signedIn = !!auth?.user;
       if (isPublicPath(pathname)) {
         // Only page visits are sent home. A form submission (server action POST) must reach the action:

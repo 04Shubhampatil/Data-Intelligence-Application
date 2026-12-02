@@ -29,6 +29,9 @@ function Details({ d }: { d: PersonalDetails }) {
     <div className="space-y-5">
       <Section title="Personal">
         <dl className={grid}>
+          {d.prefix && <Field label="Prefix" value={d.prefix} />}
+          {d.nameMarathi && <Field label="Name (Marathi)" value={d.nameMarathi} />}
+          {d.nationality && <Field label="Nationality" value={d.nationality} />}
           <Field label="Father's / husband's name" value={d.fatherOrHusbandName} />
           <Field label="Date of birth" value={d.dateOfBirth} />
           <Field label="Marital status" value={d.maritalStatus} />
@@ -38,8 +41,22 @@ function Details({ d }: { d: PersonalDetails }) {
           <Field label="Alternate contact" value={d.alternateContact} />
           <Field label="Emergency contact (name & relation)" value={d.emergencyContactName} />
           <Field label="Emergency contact no." value={d.emergencyContactNo} />
+          {d.emergencyContactRelationship && <Field label="Emergency contact relationship" value={d.emergencyContactRelationship} />}
+          {d.languagesKnown?.length ? <Field label="Languages known" value={d.languagesKnown.join(", ")} /> : null}
+          {d.socialProfileLink && <Field label="Social media / public profile" value={d.socialProfileLink} />}
+          {d.selfDescription && <Field label="Self description" value={d.selfDescription} />}
         </dl>
       </Section>
+
+      {(d.permanentAddress || d.correspondenceAddress) && (
+        <Section title="Addresses">
+          <dl className={grid}>
+            {([["Permanent address", d.permanentAddress], ["Correspondence address", d.correspondenceAddress]] as const).map(([label, a]) => (
+              <Field key={label} label={label} value={a ? [a.line, a.taluka, a.district, a.state, a.pincode].filter(Boolean).join(", ") : undefined} />
+            ))}
+          </dl>
+        </Section>
+      )}
 
       {/* Reporting officer is shown in the Contact & reporting card. */}
 
@@ -51,17 +68,27 @@ function Details({ d }: { d: PersonalDetails }) {
                 <tr className="text-left text-xs text-muted-foreground">
                   <th className="py-1 pr-4 font-medium">Qualification</th>
                   <th className="py-1 pr-4 font-medium">Board / University</th>
+                  {d.education.some((e) => e.school || e.location) && <th className="py-1 pr-4 font-medium">School / college</th>}
                   <th className="py-1 pr-4 font-medium">Year</th>
-                  <th className="py-1 font-medium">Marks</th>
+                  <th className="py-1 pr-4 font-medium">Marks</th>
+                  {d.education.some((e) => e.studyMode) && <th className="py-1 font-medium">Study mode</th>}
                 </tr>
               </thead>
               <tbody className="divide-y">
                 {d.education.map((e, i) => (
                   <tr key={i}>
-                    <td className="py-1.5 pr-4">{e.qualification ?? "—"}</td>
+                    <td className="py-1.5 pr-4">
+                      {e.qualification ?? "—"}
+                      {e.level && e.level !== e.qualification && <span className="block text-xs text-muted-foreground">{e.level}</span>}
+                    </td>
                     <td className="py-1.5 pr-4">{e.board ?? "—"}</td>
+                    {d.education.some((x) => x.school || x.location) && <td className="py-1.5 pr-4">{[e.school, e.location].filter(Boolean).join(", ") || "—"}</td>}
                     <td className="py-1.5 pr-4">{e.yearOfPassing ?? "—"}</td>
-                    <td className="py-1.5">{e.marks ?? "—"}</td>
+                    <td className="py-1.5 pr-4">
+                      {e.marksObtained && e.totalMarks ? `${e.marksObtained} / ${e.totalMarks}${e.percentage ? ` (${e.percentage}%)` : ""}` : (e.marks ?? "—")}
+                      {e.grade && <span className="block text-xs text-muted-foreground">Grade {e.grade}</span>}
+                    </td>
+                    {d.education.some((x) => x.studyMode) && <td className="py-1.5">{e.studyMode ?? "—"}</td>}
                   </tr>
                 ))}
               </tbody>
@@ -83,6 +110,8 @@ function Details({ d }: { d: PersonalDetails }) {
                 <Field label="Reason for leaving" value={e.reasonForLeaving} />
                 <Field label="Experience letter submitted" value={e.experienceLetterSubmitted} />
                 <Field label="Exit processed by employer" value={e.exitProcessed} />
+                {e.workDescription && <Field label="Work description & key achievements" value={e.workDescription} />}
+                {e.keySkills && <Field label="Key skills used" value={e.keySkills} />}
               </dl>
             ))}
           </div>
@@ -94,6 +123,7 @@ function Details({ d }: { d: PersonalDetails }) {
       <Section title="Domicile">
         {d.domicile ? (
           <dl className={grid}>
+            {d.domicile.state && <Field label="State" value={d.domicile.state} />}
             <Field label="Place of birth" value={d.domicile.placeOfBirth} />
             <Field label="Native district" value={d.domicile.nativeDistrict} />
             <Field label="Mother tongue" value={d.domicile.motherTongue} />
@@ -101,6 +131,9 @@ function Details({ d }: { d: PersonalDetails }) {
             <Field label="Duration of stay" value={d.domicile.durationOfStay} />
             <Field label="Schooling in the state" value={d.domicile.schoolingInState} />
             <Field label="School name & location" value={d.domicile.schoolNameLocation} />
+            {d.domicile.localBody && <Field label="Local body registration" value={d.domicile.localBody} />}
+            {d.domicile.criminalCase && <Field label="Any criminal case" value={d.domicile.criminalCase} />}
+            {d.domicile.policeJurisdiction && <Field label="Police jurisdiction area" value={d.domicile.policeJurisdiction} />}
           </dl>
         ) : (
           <p className="text-sm text-muted-foreground">Not provided at source.</p>
@@ -114,6 +147,7 @@ function Details({ d }: { d: PersonalDetails }) {
               <dl key={i} className={grid}>
                 <Field label="Name" value={n.name} />
                 <Field label="Relationship" value={n.relationship} />
+                {n.gender && <Field label="Gender" value={n.gender} />}
                 <Field label="Date of birth & age" value={n.dateOfBirth} />
                 <Field label="Mobile" value={n.mobile} />
               </dl>

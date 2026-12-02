@@ -4,6 +4,9 @@ export const DOCUMENT_KINDS = [
   "AADHAAR_FRONT", "AADHAAR_BACK", "PAN", "BANK_PASSBOOK", "OTHER",
   "VOTER_ID", "PASSPORT", "DRIVING_LICENCE", "RATION_CARD", "RESIDENCE_PROOF", "EXPERIENCE_LETTER",
   "GRADUATION_CERTIFICATE", "POSTGRADUATION_CERTIFICATE",
+  // Uploaded in the app's Add employee form (2026-12-02)
+  "MEDICAL_CERTIFICATE", "POLICE_VERIFICATION", "TYPING_CERTIFICATE", "APPOINTMENT_LETTER", "RELIEVING_LETTER", "CANCELLED_CHEQUE", "CASTE_CERTIFICATE",
+  "ONBOARDING_FORM",
 ] as const;
 export type DocumentKind = (typeof DOCUMENT_KINDS)[number];
 
@@ -33,6 +36,15 @@ export const DOCUMENT_DEFS: Record<DocumentKind, { label: string; category: Docu
   RESIDENCE_PROOF: { label: "Residence proof", category: "identity", identity: true, defaultAllowed: false },
   BANK_PASSBOOK: { label: "Bank passbook", category: "bank", identity: true, defaultAllowed: false },
   OTHER: { label: "Other document", category: "other", identity: false, defaultAllowed: false },
+  TYPING_CERTIFICATE: { label: "Typing certificate", category: "education", identity: false, defaultAllowed: false },
+  APPOINTMENT_LETTER: { label: "Last employer appointment / offer letter", category: "employment", identity: false, defaultAllowed: false },
+  RELIEVING_LETTER: { label: "Last employer relieving letter", category: "employment", identity: false, defaultAllowed: false },
+  MEDICAL_CERTIFICATE: { label: "Medical certificate", category: "identity", identity: true, defaultAllowed: false },
+  POLICE_VERIFICATION: { label: "Police verification", category: "identity", identity: true, defaultAllowed: false },
+  CASTE_CERTIFICATE: { label: "Caste certificate", category: "identity", identity: true, defaultAllowed: false },
+  CANCELLED_CHEQUE: { label: "Cancelled cheque", category: "bank", identity: true, defaultAllowed: false },
+  /** The candidate's personal details form with the signed declarations, generated when the Add employee form is submitted. */
+  ONBOARDING_FORM: { label: "Onboarding form & declarations", category: "identity", identity: true, defaultAllowed: false },
 };
 
 export const isDocumentKind = (v: unknown): v is DocumentKind => typeof v === "string" && (DOCUMENT_KINDS as readonly string[]).includes(v);

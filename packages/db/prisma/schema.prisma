@@ -148,6 +148,7 @@ model DepartmentHead {
   id          String       @id @default(cuid())
   name        String       @unique
   subProjects SubProject[]
+  registrations CandidateRegistration[]
   candidates  Candidate[]
 }
 
@@ -156,6 +157,7 @@ model Department {
   id         String      @id @default(cuid())
   name       String      @unique
   candidates Candidate[]
+  registrations CandidateRegistration[]
 }
 
 model SubProject {
@@ -164,6 +166,7 @@ model SubProject {
   departmentHeadId String
   departmentHead   DepartmentHead @relation(fields: [departmentHeadId], references: [id])
   candidates       Candidate[]
+  registrations CandidateRegistration[]
 
   @@unique([departmentHeadId, name])
 }
@@ -172,6 +175,7 @@ model Designation {
   id         String      @id @default(cuid())
   name       String      @unique
   candidates Candidate[]
+  registrations CandidateRegistration[]
 }
 
 // ───────────── Candidate ─────────────
@@ -225,6 +229,10 @@ model Candidate {
   reviewPendingConfirmation Boolean      @default(false) // District Viewer decision awaiting District Admin confirmation
   reviewedAt                DateTime?
 
+  /// How the record arrived: the MahaHRD sync, an admin's "Add employee" form, or an approved public registration.
+  origin      CandidateOrigin @default(SYNC)
+  createdById String? // user who added it in the app (no relation: kept even if the user is deleted)
+
   profile     CandidateProfile?
   syncRecords SyncRecord[]
   documents   CandidateDocument[]
@@ -243,6 +251,7 @@ model Candidate {
   @@index([designationId])
   @@index([fullName])
   @@index([reviewStatus])
+  @@index([origin])
 }
 
 /// Approval-gated contact fields, kept apart so default queries and the AI never load them.
@@ -344,6 +353,15 @@ enum DocumentKind {
   // resourcedata.in / mahahrd.com upload folders "graduation" and "pg" (2026-11-03)
   GRADUATION_CERTIFICATE
   POSTGRADUATION_CERTIFICATE
+  // Uploaded in the app's Add employee form (2026-12-02)
+  MEDICAL_CERTIFICATE
+  POLICE_VERIFICATION
+  TYPING_CERTIFICATE
+  APPOINTMENT_LETTER
+  RELIEVING_LETTER
+  CANCELLED_CHEQUE
+  CASTE_CERTIFICATE
+  ONBOARDING_FORM
 }
 
 enum DocumentStatus {
@@ -399,6 +417,43 @@ model DocumentPolicy {
 }
 
 // ───────────── Review (Phase 9.4) ─────────────
+
+enum CandidateOrigin {
+  SYNC
+  ADMIN
+  REGISTRATION
+}
+
+enum RegistrationStatus {
+  PENDING
+  APPROVED
+  REJECTED
+}
+
+/// Public "Candidate Registration" submissions (/register). No account is created; an admin
+/// reviews each one and either completes it into a Candidate (Add employee form) or rejects it.
+model CandidateRegistration {
+  id               String             @id @default(cuid())
+  departmentHeadId String
+  departmentHead   DepartmentHead     @relation(fields: [departmentHeadId], references: [id])
+  departmentId     String?
+  department       Department?        @relation(fields: [departmentId], references: [id])
+  subProjectId     String?
+  subProject       SubProject?        @relation(fields: [subProjectId], references: [id])
+  designationId    String?
+  designation      Designation?       @relation(fields: [designationId], references: [id])
+  fullName         String             @db.VarChar(150)
+  mobile           String             @db.VarChar(10)
+  status           RegistrationStatus @default(PENDING)
+  reviewNote       String?            @db.VarChar(300)
+  reviewedById     String?
+  reviewedAt       DateTime?
+  candidateId      String?            @unique // set when approved
+  createdAt        DateTime           @default(now())
+
+  @@index([status, createdAt])
+  @@index([mobile])
+}
 
 enum ReviewStatus {
   PENDING_REVIEW

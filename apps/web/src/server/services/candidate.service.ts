@@ -43,6 +43,7 @@ const listSelect = {
   reviewStatus: true,
   reviewUpdated: true,
   reviewPendingConfirmation: true,
+  origin: true,
   district: { select: { name: true } },
   departmentHead: { select: { name: true } },
   subProject: { select: { name: true } },

@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import Link from "next/link";
-import { Eye, UsersRound } from "lucide-react";
+import { Eye, UserPlus, UsersRound } from "lucide-react";
+import { hasPermission } from "@/lib/rbac";
 import { CandidateAvatar } from "@/components/candidate-avatar";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
@@ -42,7 +43,19 @@ export default async function CandidatesPage({ searchParams }: PageProps<"/candi
 
   return (
     <>
-      <PageHeader title="Resource Records" description={`${formatNumber(result.total)} records match the current filters.`} />
+      <PageHeader
+        title="Resource Records"
+        description={`${formatNumber(result.total)} records match the current filters.`}
+        actions={
+          hasPermission(user.permissions, "candidates:create") && (
+            <Button asChild>
+              <Link href="/candidates/new">
+                <UserPlus /> Add employee
+              </Link>
+            </Button>
+          )
+        }
+      />
 
       <Card className="mb-6">
         <CardContent>
@@ -78,7 +91,7 @@ export default async function CandidatesPage({ searchParams }: PageProps<"/candi
                     <td className="px-4 py-3">
                       <div className="flex items-center gap-3">
                         <CandidateAvatar photoUrl={c.photoUrl} name={c.fullName} />
-                        <Stacked top={c.fullName} bottom={c.sourceEmployeeCode} />
+                        <Stacked top={c.fullName} bottom={c.origin === "SYNC" ? c.sourceEmployeeCode : `${c.sourceEmployeeCode} · Added here`} />
                       </div>
                     </td>
                     <td className="px-4 py-3">

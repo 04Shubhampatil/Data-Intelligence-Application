@@ -15,6 +15,8 @@ export const NAV_ITEMS: NavItem[] = [
   { href: "/district", label: "District Dashboard", icon: "map-pin", permission: "reviews:read", roles: ["DISTRICT_ADMIN", "SUPER_ADMIN"] },
   { href: "/review", label: "My Reviews", icon: "clipboard-check", permission: "reviews:read", roles: ["DISTRICT_VIEWER"] },
   { href: "/candidates", label: "Resource Records", icon: "users", permission: "candidates:read" },
+  // Public registrations awaiting review (2026-12-02).
+  { href: "/registrations", label: "Registrations", icon: "user-plus", permission: "candidates:create" },
   // Verified users of the admin's own districts (2026-11-02). District Admins only — not shown to the Super Admin.
   { href: "/verified-records", label: "Verified Records", icon: "badge-check", permission: "reviews:read", roles: ["DISTRICT_ADMIN"] },
   { href: "/messages", label: "Messages", icon: "mail", permission: "messages:read", roles: ["DISTRICT_ADMIN", "DISTRICT_VIEWER", "SUPER_ADMIN", "ADMIN"] },

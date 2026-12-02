@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import { BadgeCheck, ClipboardCheck, FileBarChart, LayoutDashboard, Mail, MapPin, RefreshCw, Settings, Sparkles, Users, type LucideIcon } from "lucide-react";
+import { BadgeCheck, ClipboardCheck, FileBarChart, LayoutDashboard, Mail, MapPin, RefreshCw, Settings, Sparkles, UserPlus, Users, type LucideIcon } from "lucide-react";
 import { cn } from "@/lib/utils";
 import type { NavItem } from "@/lib/rbac";
 
@@ -17,6 +17,7 @@ const ICONS: Record<string, LucideIcon> = {
   "badge-check": BadgeCheck,
   mail: Mail,
   "clipboard-check": ClipboardCheck,
+  "user-plus": UserPlus,
 };
 
 /** Navigation for the navy sidebar. `badges` maps an href to an unread count (e.g. /messages). */

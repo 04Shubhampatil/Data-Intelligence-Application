@@ -32,7 +32,10 @@ export type AuditAction =
   | "MESSAGE_SEND"
   | "MESSAGE_REPLY"
   | "ERASURE"
-  | "SETTINGS_UPDATE";
+  | "SETTINGS_UPDATE"
+  | "CANDIDATE_CREATE"
+  | "REGISTRATION_SUBMIT"
+  | "REGISTRATION_REJECT";
 
 /**
  * Writes an audit entry. Never throws — auditing must not break the user's action.
