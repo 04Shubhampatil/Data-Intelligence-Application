@@ -1,0 +1,13 @@
+{
+  "name": "resourcedata-launcher",
+  "version": "1.0.0",
+  "private": true,
+  "description": "Starts Data Intelligence on Hostinger's Node.js hosting for https://brtechnobizz.tech/resourcedata",
+  "main": "server.js",
+  "scripts": {
+    "start": "node server.js"
+  },
+  "engines": {
+    "node": ">=20"
+  }
+}

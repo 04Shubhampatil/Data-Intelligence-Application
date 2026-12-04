@@ -1,5 +1,5 @@
 -- AlterTable
-ALTER TABLE `syncjob` ADD COLUMN `scheduleId` VARCHAR(191) NULL;
+ALTER TABLE `SyncJob` ADD COLUMN `scheduleId` VARCHAR(191) NULL;
 
 -- CreateTable
 CREATE TABLE `SyncSchedule` (
