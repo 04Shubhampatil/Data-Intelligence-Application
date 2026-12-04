@@ -1,5 +1,6 @@
 import { z } from "zod";
 import { DECLARATION_KEYS, requiredDeclarations } from "./declarations";
+import { JOB_SLUGS } from "@/lib/jobs";
 
 /** Empty inputs become undefined so optional fields stay optional. */
 const blank = (v: unknown) => (typeof v === "string" && v.trim() === "" ? undefined : typeof v === "string" ? v.trim() : v);
@@ -151,8 +152,8 @@ const employerBlock = z.object({
 const hasAny = (o: Record<string, unknown>) => Object.values(o).some((v) => v !== undefined);
 const optIdNo = (label: string, max = 30) => z.preprocess(upper, z.string().regex(/^[A-Z0-9/ -]+$/, `${label} looks wrong`).min(4, `${label} looks too short`).max(max).optional());
 
-export const employeeSchema = z
-  .object({
+/** Every field of the form. The admin form uses all of them; the public job application leaves the official ones out. */
+const employeeFields = {
     registrationId: id,
     // ── Step 1 · Personal information
     prefix: z.enum(PREFIXES, { error: "Choose a prefix" }),
@@ -262,8 +263,18 @@ export const employeeSchema = z
     selfDescription: opt(1000),
     // ── Step 9 · Declaration & consent (checkboxes named decl.<key>)
     decl: z.record(z.string(), z.unknown()).default({}),
-  })
-  .transform((v, ctx) => {
+};
+
+// The named fields are dropped on purpose; the rest is what an applicant fills in.
+const {
+  registrationId: _registrationId, officialEmail: _officialEmail, employeeType: _employeeType, departmentHeadId: _departmentHeadId,
+  departmentId: _departmentId, subProjectId: _subProjectId, designationId: _designationId, districtId: _districtId, joiningDate: _joiningDate,
+  ...applicantFields
+} = employeeFields;
+type ApplicantBase = z.output<z.ZodObject<typeof applicantFields>>;
+
+/** Cross-field rules shared by both forms: caste certificate, employer dates, declarations, correspondence address. */
+function finish<T extends ApplicantBase>(v: T, ctx: z.RefinementCtx) {
     if (v.hasCasteCertificate === "Yes" && !v.casteCertificateIssuedBy) {
       ctx.addIssue({ code: "custom", path: ["casteCertificateIssuedBy"], message: "Enter who issued the caste certificate" });
     }
@@ -287,9 +298,24 @@ export const employeeSchema = z
       return z.NEVER;
     }
     return { ...v, declarations, certificates, employment, correspondenceAddress: parsed.data };
-  });
+}
 
+export const employeeSchema = z.object(employeeFields).transform(finish);
 export type EmployeeInput = z.output<typeof employeeSchema>;
+
+/**
+ * Public job application (/jobs/<post>/apply): the same form without the admin-only official fields
+ * (type of employee, department, project, designation, posting district, joining date, official email).
+ */
+export const applicationSchema = z
+  .object({
+    ...applicantFields,
+    positionSlug: z.string().refine((s) => JOB_SLUGS.includes(s), "Choose a post from the jobs page"),
+    officeId: z.string({ error: "Choose a position on the jobs page" }).regex(/^o\d{4}$/, "Choose a position on the jobs page"),
+    website: z.string().max(0).optional(), // honeypot: real people never fill it
+  })
+  .transform(finish);
+export type ApplicationInput = z.output<typeof applicationSchema>;
 
 /** Percentage from marks obtained / total marks, as the source shows it (2 decimals). */
 export function percentage(obtained?: string, total?: string): string | undefined {

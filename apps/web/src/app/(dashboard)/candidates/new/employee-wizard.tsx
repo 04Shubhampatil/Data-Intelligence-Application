@@ -1,6 +1,7 @@
 "use client";
 
 import { useActionState, useEffect, useMemo, useRef, useState, useTransition } from "react";
+import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { AlertCircle, ArrowLeft, ArrowRight, Check, Download, FileCheck2, Loader2, Plus, X } from "lucide-react";
 import { cn } from "cn";
@@ -47,7 +48,7 @@ import type { OrgTree } from "@/server/services/onboarding.service";
 import { DECLARATIONS, requiredDeclarations } from "@/lib/validation/declarations";
 import { collectFormBlocks, renderFormPdf } from "@/lib/onboarding-pdf";
 import { DeclarationStep } from "./declaration-step";
-import { createEmployeeAction } from "./actions";
+import { createEmployeeAction, type EmployeeFormState } from "./actions";
 
 /** The 8 steps of resourcedata.in's Add new employee form, in the same order. */
 const STEPS = [
@@ -68,6 +69,7 @@ const FIELDS_BY_STEP: string[][] = [
     "prefix", "lastName", "firstName", "fatherOrHusbandName", "nameMarathi", "gender", "email", "officialEmail", "mobile", "whatsapp", "alternateContact",
     "dateOfBirth", "nationality", "panName", "aadhaarName", "permanentAddress", "correspondenceAddress", "sameAsPermanent", "employeeType",
     "departmentHeadId", "departmentId", "subProjectId", "designationId", "districtId", "joiningDate", "uan", "pfNo", "pfDeductionChoice", "esicNo",
+    "positionSlug", "officeId",
   ],
   ["bankName", "bankBranch", "accountNumber", "ifsc", "accountHolder", "upi", "file.BANK_PASSBOOK", "file.CANCELLED_CHEQUE"],
   ["edu", "certificates", "file.SSC_CERTIFICATE", "file.HSC_CERTIFICATE", "file.GRADUATION_CERTIFICATE", "file.POSTGRADUATION_CERTIFICATE", "file.OTHER_CERTIFICATE"],
@@ -94,6 +96,18 @@ function stepOf(key: string): number {
   }
   return 0;
 }
+
+/** Public job application mode: the post is fixed and the admin-only official fields are not asked. */
+export type ApplicationMode = {
+  slug: string;
+  post: string;
+  district: string;
+  taluka: string;
+  /** Dispensary applied for: id and name. */
+  officeId: string;
+  office: string;
+  action: (prev: EmployeeFormState, formData: FormData) => Promise<EmployeeFormState>;
+};
 
 export type RegistrationPrefill = { id: string; fullName: string; mobile: string; departmentHeadId: string; departmentId: string | null; subProjectId: string | null; designationId: string | null };
 
@@ -223,8 +237,8 @@ function OtherCertificates({ errors }: { errors: FieldErrors }) {
   );
 }
 
-export function EmployeeWizard({ org, registration }: { org: OrgTree; registration?: RegistrationPrefill }) {
-  const [state, action, pending] = useActionState(createEmployeeAction, undefined);
+export function EmployeeWizard({ org, registration, application }: { org: OrgTree; registration?: RegistrationPrefill; application?: ApplicationMode }) {
+  const [state, action, pending] = useActionState(application?.action ?? createEmployeeAction, undefined);
   const [, startTransition] = useTransition();
   const [step, setStep] = useState(0);
   const [mirror, setMirror] = useState<Address | undefined>();
@@ -281,14 +295,14 @@ export function EmployeeWizard({ org, registration }: { org: OrgTree; registrati
 
   useEffect(() => () => { if (pdf) URL.revokeObjectURL(pdf.url); }, [pdf]);
 
-  // Saved: download the form that was just confirmed, then open the new profile.
+  // Saved: download the form that was just confirmed. Admins then open the new profile; applicants see a confirmation.
   useEffect(() => {
-    if (!state?.ok || !state.candidateId || !pdf) return;
+    if (!state?.ok || !pdf) return;
     const a = document.createElement("a");
     a.href = pdf.url;
     a.download = pdf.name;
     a.click();
-    router.push(`/candidates/${state.candidateId}?added=1`);
+    if (state.candidateId) router.push(`/candidates/${state.candidateId}?added=1`);
   }, [state, pdf, router]);
 
   /** Step 9 → 10: draws the personal details form (with the ticked declarations) as a PDF for review. */
@@ -315,7 +329,7 @@ export function EmployeeWizard({ org, registration }: { org: OrgTree; registrati
       const fileTitle = `Personal Details Form - ${name}`;
       const blob = await renderFormPdf({
         title: "Personal Details Form / वैयक्तिक तपशील फॉर्म",
-        subtitle: `${name} · Mobile ${String(fd.get("mobile") ?? "")} · ${date}`,
+        subtitle: `${name} · Mobile ${String(fd.get("mobile") ?? "")} · ${date}${application ? ` · ${application.post}, ${application.taluka}, ${application.office}` : ""}`,
         blocks,
         fileTitle,
       });
@@ -357,6 +371,40 @@ export function EmployeeWizard({ org, registration }: { org: OrgTree; registrati
     startTransition(() => action(fd));
   }
 
+  if (application && state?.ok) {
+    return (
+      <Card className="mx-auto max-w-2xl">
+        <CardHeader className="items-center text-center">
+          <span className="grid size-12 place-items-center rounded-full bg-success/10 text-success"><Check className="size-6" /></span>
+          <CardTitle className="text-xl">Application submitted</CardTitle>
+          <CardDescription>
+            Thank you. Your application for <strong className="text-foreground">{application.post}</strong> was received.
+          </CardDescription>
+        </CardHeader>
+        <CardContent className="space-y-4 text-center">
+          {state.reference && (
+            <p className="text-sm">
+              Your reference number is <strong className="font-mono text-base text-brand-navy">{state.reference}</strong>. Please keep it for any enquiry.
+            </p>
+          )}
+          <p className="text-sm text-muted-foreground">
+            A copy of your form was downloaded to this device. The recruitment office will review your application and contact you on your mobile number.
+          </p>
+          <div className="flex flex-wrap justify-center gap-3">
+            {pdf && (
+              <Button asChild variant="outline">
+                <a href={pdf.url} download={pdf.name}><Download /> Download the form again</a>
+              </Button>
+            )}
+            <Button asChild>
+              <Link href="/jobs">Back to all jobs</Link>
+            </Button>
+          </div>
+        </CardContent>
+      </Card>
+    );
+  }
+
   const panel = (i: number) => ({ "data-step": i, hidden: step !== i });
   const last = step === STEPS.length - 1;
 
@@ -367,12 +415,12 @@ export function EmployeeWizard({ org, registration }: { org: OrgTree; registrati
       {/* Stepper */}
       <ol className="flex gap-1 overflow-x-auto pb-1">
         {STEPS.map((s, i) => (
-          <li key={s.short} className="min-w-0 flex-1">
+          <li key={s.short} className="min-w-[84px] flex-1">
             <button
               type="button"
               onClick={() => (i < step ? setStep(i) : go(i))}
               className={cn(
-                "flex w-full min-w-[84px] flex-col items-center gap-1 rounded-lg px-1 py-2 text-xs transition-colors",
+                "flex w-full flex-col items-center gap-1 rounded-lg px-1 py-2 text-xs transition-colors",
                 i === step ? "bg-primary/10 font-semibold text-primary" : i < step ? "text-foreground hover:bg-accent" : "text-muted-foreground hover:bg-accent",
               )}
             >
@@ -420,7 +468,7 @@ export function EmployeeWizard({ org, registration }: { org: OrgTree; registrati
               <RadioField label="Select gender" name="gender" options={GENDERS} required errors={errors} />
               <div className={grid}>
                 <TextField label="Email ID" name="email" type="email" required errors={errors} maxLength={120} />
-                <TextField label="Email ID (official)" name="officialEmail" type="email" errors={errors} maxLength={120} />
+                {!application && <TextField label="Email ID (official)" name="officialEmail" type="email" errors={errors} maxLength={120} />}
                 <TextField label="Mobile no." name="mobile" required errors={errors} defaultValue={registration?.mobile} {...MOBILE} />
                 <TextField label="WhatsApp number" name="whatsapp" required errors={errors} {...MOBILE} />
                 <TextField label="Alternate contact number" name="alternateContact" required errors={errors} {...MOBILE} />
@@ -442,8 +490,22 @@ export function EmployeeWizard({ org, registration }: { org: OrgTree; registrati
               <AddressFields prefix="correspondenceAddress" label="Correspondence" errors={errors} mirror={mirror} />
             </Section>
 
-            <Section title="Official information">
+            <Section title={application ? "Post applied for" : "Official information"}>
               <div className={grid}>
+                {application && (
+                  <>
+                    <input type="hidden" name="positionSlug" value={application.slug} />
+                    {/* Honeypot: hidden from people, filled by bots. */}
+                    <input type="text" name="website" tabIndex={-1} autoComplete="off" aria-hidden className="absolute -left-[9999px] h-0 w-0 opacity-0" />
+                    <TextField wrapClassName="sm:col-span-2" label="Post" name="postLabel" readOnly tabIndex={-1} value={application.post} className="bg-muted" />
+                    <TextField label="District" name="postDistrict" readOnly tabIndex={-1} value={application.district} className="bg-muted" />
+                    <input type="hidden" name="officeId" value={application.officeId} />
+                    <TextField label="Taluka" name="postTaluka" readOnly tabIndex={-1} value={application.taluka} className="bg-muted" lang="mr" />
+                    <TextField wrapClassName="sm:col-span-2" label="Dispensary" name="postOffice" readOnly tabIndex={-1} value={application.office} className="bg-muted" lang="mr" errors={errors} />
+                  </>
+                )}
+                {!application && (
+                  <>
                 <SelectField label="Type of employee" name="employeeType" options={EMPLOYEE_TYPES} required errors={errors} />
                 <SelectField label="Department" name="departmentHeadId" options={opts(org.heads)} required errors={errors} value={headId} onChange={(e) => setHeadId(e.target.value)} />
                 <SelectField key={`p-${headId}`} label="Project" name="departmentId" options={opts(projects)} required errors={errors} defaultValue={fromReg(registration?.departmentId)} disabled={!headId} />
@@ -461,6 +523,8 @@ export function EmployeeWizard({ org, registration }: { org: OrgTree; registrati
                 <SelectField key={`d-${headId}`} label="Designation" name="designationId" options={opts(designations)} required errors={errors} defaultValue={fromReg(registration?.designationId)} disabled={!headId} />
                 <SelectField label="Posting district" name="districtId" options={opts(org.districts)} required errors={errors} defaultValue={org.districts.length === 1 ? org.districts[0]!.id : undefined} />
                 <TextField label="Joining date" name="joiningDate" type="date" errors={errors} />
+                  </>
+                )}
                 <TextField label="Universal Account Number (UAN no.)" name="uan" errors={errors} inputMode="numeric" pattern="\d{12}" maxLength={12} title="12 digits" onChange={(e) => setHasUan(e.target.value.trim() !== "")} />
                 <TextField label="Provident Fund number (PF no.)" name="pfNo" errors={errors} maxLength={40} />
                 <SelectField label="PF % deduction choice" name="pfDeductionChoice" options={PF_CHOICES} errors={errors} />
@@ -606,8 +670,9 @@ export function EmployeeWizard({ org, registration }: { org: OrgTree; registrati
               <TextAreaField label="Self description" name="selfDescription" errors={errors} maxLength={1000} placeholder="Self description" />
             </div>
             <p className="rounded-lg bg-muted/50 p-3 text-xs text-muted-foreground">
-              The employee is saved in Data Intelligence only. Nothing is sent to MahaHRD / resourcedata.in. Personal, identity, bank, PF, family
-              and caste details and identity documents are stored encrypted, and the record gets an employee code starting with APP-.
+              {application
+                ? "Your application goes only to the recruitment office. Your answers and every document you attach are stored encrypted, and only the last 4 digits of your Aadhaar number are kept."
+                : "The employee is saved in Data Intelligence only. Nothing is sent to MahaHRD / resourcedata.in. Personal, identity, bank, PF, family and caste details and identity documents are stored encrypted, and the record gets an employee code starting with APP-."}
             </p>
           </div>
 
@@ -652,7 +717,7 @@ export function EmployeeWizard({ org, registration }: { org: OrgTree; registrati
             </Button>
             <Button type="submit" disabled={pending || !confirmed || !pdf}>
               {pending ? <Loader2 className="animate-spin" /> : <Download />}
-              {pending ? "Saving…" : "Submit and download form"}
+              {pending ? (application ? "Submitting…" : "Saving…") : application ? "Submit application and download form" : "Submit and download form"}
             </Button>
           </>
         ) : (

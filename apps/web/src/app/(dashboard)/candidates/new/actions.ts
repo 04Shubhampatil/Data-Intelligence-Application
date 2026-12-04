@@ -7,7 +7,7 @@ import { audit } from "@/server/security/audit";
 import { checkOrgChoice, createEmployee, findByMobile, readUploads, storeUploads } from "@/server/services/onboarding.service";
 import { employeeSchema, formToObject } from "@/lib/validation/onboarding";
 
-export type EmployeeFormState = { ok?: boolean; candidateId?: string; error?: string; fieldErrors?: Record<string, string> } | undefined;
+export type EmployeeFormState = { ok?: boolean; candidateId?: string; reference?: string; error?: string; fieldErrors?: Record<string, string> } | undefined;
 
 export async function createEmployeeAction(_prev: EmployeeFormState, formData: FormData): Promise<EmployeeFormState> {
   const user = await requireUser("candidates:create");

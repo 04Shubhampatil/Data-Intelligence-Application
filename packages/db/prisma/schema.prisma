@@ -141,6 +141,7 @@ model District {
   candidates  Candidate[]
   assignments UserDistrictAssignment[]
   messages    DistrictMessage[]
+  jobApplications JobApplication[]
 }
 
 /// "Department/Project" on the source, e.g. PRADHAN MANTRI AWAS YOJANA
@@ -742,4 +743,41 @@ model AuditLog {
 
   @@index([userId, createdAt])
   @@index([action, createdAt])
+}
+
+enum JobApplicationStatus {
+  PENDING
+  SHORTLISTED
+  SELECTED
+  REJECTED
+}
+
+/// A public application for an open post (/jobs). Kept apart from Candidate so applicants never appear in
+/// Resource Records or dashboard counts. Answers are AES-256-GCM encrypted; files live in private storage.
+model JobApplication {
+  id               String               @id @db.VarChar(32)
+  /// Slug of the post in apps/web/src/lib/jobs.ts
+  positionSlug     String               @db.VarChar(80)
+  districtId       String?
+  district         District?            @relation(fields: [districtId], references: [id], onDelete: SetNull)
+  fullName         String               @db.VarChar(150)
+  mobile           String               @db.VarChar(10)
+  /// Taluka of the dispensary applied for (Marathi, as in the source letter)
+  taluka           String?              @db.VarChar(80)
+  /// Dispensary applied for: id and name from apps/web/src/lib/jobs-offices.json
+  officeId         String?              @db.VarChar(8)
+  office           String?              @db.VarChar(150)
+  status           JobApplicationStatus @default(PENDING)
+  reviewNote       String?              @db.VarChar(300)
+  reviewedById     String?
+  reviewedAt       DateTime?
+  /// The validated form answers (JSON), encrypted and bound to this application's id
+  payloadEncrypted String               @db.LongText
+  /// [{ kind, slot, name, mime, size, sha256, key }] — files in private storage, each encrypted
+  files            Json
+  createdAt        DateTime             @default(now())
+
+  @@unique([positionSlug, mobile])
+  @@index([status, createdAt])
+  @@index([districtId])
 }

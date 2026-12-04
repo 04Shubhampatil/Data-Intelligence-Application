@@ -35,7 +35,9 @@ export type AuditAction =
   | "SETTINGS_UPDATE"
   | "CANDIDATE_CREATE"
   | "REGISTRATION_SUBMIT"
-  | "REGISTRATION_REJECT";
+  | "REGISTRATION_REJECT"
+  | "JOB_APPLICATION_SUBMIT"
+  | "JOB_APPLICATION_STATUS";
 
 /**
  * Writes an audit entry. Never throws — auditing must not break the user's action.

@@ -35,7 +35,7 @@ describe("default roles", () => {
   it("nav is filtered per role", () => {
     const viewerNav = navFor(DEFAULT_ROLE_PERMISSIONS.VIEWER, "VIEWER").map((i) => i.href);
     expect(viewerNav).toEqual(["/", "/candidates", "/reports"]);
-    expect(navFor(DEFAULT_ROLE_PERMISSIONS.SUPER_ADMIN, "SUPER_ADMIN")).toHaveLength(8); // incl. Registrations (2026-12-02)
+    expect(navFor(DEFAULT_ROLE_PERMISSIONS.SUPER_ADMIN, "SUPER_ADMIN")).toHaveLength(9); // incl. Registrations (2026-12-02) and Job applications (2026-12-03)
     // District roles see their own dashboard instead of the global one.
     expect(navFor(DEFAULT_ROLE_PERMISSIONS.DISTRICT_VIEWER, "DISTRICT_VIEWER").map((i) => i.href)).toEqual(["/review", "/candidates", "/messages"]);
     expect(navFor(DEFAULT_ROLE_PERMISSIONS.DISTRICT_ADMIN, "DISTRICT_ADMIN").map((i) => i.href)).toEqual(["/district", "/candidates", "/verified-records", "/messages", "/reports"]);
