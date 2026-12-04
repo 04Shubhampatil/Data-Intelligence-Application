@@ -1,5 +1,5 @@
 -- AlterTable
-ALTER TABLE `candidate` ADD COLUMN `reviewPendingConfirmation` BOOLEAN NOT NULL DEFAULT false,
+ALTER TABLE `Candidate` ADD COLUMN `reviewPendingConfirmation` BOOLEAN NOT NULL DEFAULT false,
     ADD COLUMN `reviewStatus` ENUM('PENDING_REVIEW', 'SELECTED', 'REJECTED') NOT NULL DEFAULT 'PENDING_REVIEW',
     ADD COLUMN `reviewUpdated` BOOLEAN NOT NULL DEFAULT false,
     ADD COLUMN `reviewedAt` DATETIME(3) NULL;

@@ -1,11 +1,11 @@
 -- AlterTable
-ALTER TABLE `candidate` ADD COLUMN `profileSyncedAt` DATETIME(3) NULL;
+ALTER TABLE `Candidate` ADD COLUMN `profileSyncedAt` DATETIME(3) NULL;
 
 -- AlterTable
-ALTER TABLE `sourceconnection` ADD COLUMN `sourceFilters` JSON NULL;
+ALTER TABLE `SourceConnection` ADD COLUMN `sourceFilters` JSON NULL;
 
 -- AlterTable
-ALTER TABLE `syncjob` ADD COLUMN `cancelRequested` BOOLEAN NOT NULL DEFAULT false,
+ALTER TABLE `SyncJob` ADD COLUMN `cancelRequested` BOOLEAN NOT NULL DEFAULT false,
     ADD COLUMN `heartbeatAt` DATETIME(3) NULL,
     ADD COLUMN `retryOfJobId` VARCHAR(191) NULL;
 

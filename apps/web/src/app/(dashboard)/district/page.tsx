@@ -19,6 +19,7 @@ import { canOpenDashboard, homeFor } from "@/lib/rbac";
 import { composeOptions, listThreads } from "@/server/services/message.service";
 import { ComposeDialog } from "@/app/(dashboard)/messages/compose-dialog";
 import { MessageKindBadge } from "@/components/message-kind-badge";
+import { decisionWord } from "@/lib/review-labels";
 
 export const metadata: Metadata = { title: "District dashboard" };
 
@@ -62,7 +63,6 @@ export default async function DistrictDashboardPage({ searchParams }: PageProps<
     next.set("page", String(page));
     return `/district?${next.toString()}`;
   };
-
   return (
     <>
       <PageHeader
@@ -73,7 +73,7 @@ export default async function DistrictDashboardPage({ searchParams }: PageProps<
       <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-6">
         <Stat label="District candidates" value={counts.total} icon={UsersRound} tone="bg-accent text-brand-navy" href="/district" />
         <Stat label="Pending review" value={counts.pending} icon={Clock} tone="bg-muted text-muted-foreground" href="/district?reviewStatus=PENDING_REVIEW" />
-        <Stat label="Selected" value={counts.selected} icon={CheckCircle2} tone="bg-success/10 text-success" href="/district?reviewStatus=SELECTED" />
+        <Stat label="Verified" value={counts.selected} icon={CheckCircle2} tone="bg-success/10 text-success" href="/district?reviewStatus=SELECTED" />
         <Stat label="Rejected" value={counts.rejected} icon={XCircle} tone="bg-destructive/10 text-destructive" href="/district?reviewStatus=REJECTED" />
         <Stat label="Awaiting confirmation" value={counts.awaiting} icon={ShieldCheck} tone="bg-brand-orange/15 text-brand-orange" href="/district?reviewStatus=AWAITING_CONFIRMATION" />
         <Stat label="District Viewers" value={viewers.length} icon={Users} tone="bg-accent text-brand-teal" />
@@ -85,7 +85,7 @@ export default async function DistrictDashboardPage({ searchParams }: PageProps<
         </CardContent>
       </Card>
 
-      <div className="grid gap-6 xl:grid-cols-[1fr_22rem]">
+      <div className="grid grid-cols-[minmax(0,1fr)] gap-6 xl:grid-cols-[minmax(0,1fr)_22rem]">
         <Card className="overflow-hidden py-0">
           <CardHeader className="border-b py-4">
             <CardTitle>Candidate reviews</CardTitle>
@@ -125,7 +125,7 @@ export default async function DistrictDashboardPage({ searchParams }: PageProps<
                         <td className="px-4 py-2.5 text-xs">{r.designation?.name ?? "—"}</td>
                         <td className="px-4 py-2.5 text-xs">{r.departmentHead?.name ?? "—"}</td>
                         <td className="px-4 py-2.5"><ReviewStatusBadge status={r.reviewStatus} updated={r.reviewUpdated} pendingConfirmation={r.reviewPendingConfirmation} /></td>
-                        <td className="px-4 py-2.5 text-xs">{last ? (last.reviewedBy.name ?? last.reviewedBy.email) : "—"}</td>
+                        <td className="px-4 py-2.5 text-xs">{last ? (last.reviewedBy.name ?? last.reviewedBy.username) : "—"}</td>
                         <td className="px-4 py-2.5 text-xs">{r.reviewedAt ? formatDateTime(r.reviewedAt) : "—"}</td>
                         <td className="max-w-[16rem] px-4 py-2.5 text-xs">
                           {last?.remark ? <p className="truncate" title={last.remark}>{last.remark}</p> : <span className="text-muted-foreground">—</span>}
@@ -189,16 +189,16 @@ export default async function DistrictDashboardPage({ searchParams }: PageProps<
                     a.kind === "review" ? (
                       <li key={a.r.id} className="py-2">
                         <p>
-                          <span className="font-medium">{a.r.reviewedBy.name ?? a.r.reviewedBy.email}</span> {a.r.isOverride ? "changed" : "marked"}{" "}
+                          <span className="font-medium">{a.r.reviewedBy.name ?? a.r.reviewedBy.username}</span> {a.r.isOverride ? "changed" : "marked"}{" "}
                           <Link href={`/candidates/${a.r.candidate.id}`} className="text-primary hover:underline">{a.r.candidate.fullName}</Link> as{" "}
-                          <span className={a.r.decision === "SELECTED" ? "font-semibold text-success" : "font-semibold text-destructive"}>{a.r.decision.toLowerCase()}</span>
+                          <span className={a.r.decision === "SELECTED" ? "font-semibold text-success" : "font-semibold text-destructive"}>{decisionWord(a.r.decision)}</span>
                           {a.r.requiresConfirmation && !a.r.confirmedAt && <span className="text-brand-orange"> · awaiting confirmation</span>}
                         </p>
                         <p className="text-xs text-muted-foreground">{relativeTime(a.r.createdAt)}</p>
                       </li>
                     ) : (
                       <li key={a.c.id} className="py-2">
-                        <p><span className="font-medium">{a.c.author.name ?? a.c.author.email}</span> commented on <Link href={`/candidates/${a.c.candidate.id}`} className="text-primary hover:underline">{a.c.candidate.fullName}</Link></p>
+                        <p><span className="font-medium">{a.c.author.name ?? a.c.author.username}</span> commented on <Link href={`/candidates/${a.c.candidate.id}`} className="text-primary hover:underline">{a.c.candidate.fullName}</Link></p>
                         <p className="truncate text-xs text-muted-foreground" title={a.c.body}>{a.c.body}</p>
                         <p className="text-xs text-muted-foreground">{relativeTime(a.c.createdAt)}</p>
                       </li>
@@ -221,7 +221,7 @@ export default async function DistrictDashboardPage({ searchParams }: PageProps<
                 <ul className="divide-y text-sm" role="list">
                   {viewers.map((v) => (
                     <li key={v.id} className="py-2">
-                      <p className="font-medium">{v.name ?? v.email}</p>
+                      <p className="font-medium">{v.name ?? v.username}</p>
                       <p className="text-xs text-muted-foreground">{v.districtAssignments.map((a) => a.district.name).join(", ")} · {v.lastLoginAt ? `signed in ${relativeTime(v.lastLoginAt)}` : "never signed in"}</p>
                     </li>
                   ))}

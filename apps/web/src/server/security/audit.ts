@@ -8,6 +8,8 @@ export type AuditAction =
   | "LOGOUT"
   | "PASSWORD_RESET_REQUESTED"
   | "PASSWORD_RESET"
+  | "PASSWORD_CHANGED"
+  | "PASSWORD_CHANGE_FAILED"
   | "SEARCH"
   | "EXPORT"
   | "AI_QUERY"
@@ -30,7 +32,12 @@ export type AuditAction =
   | "MESSAGE_SEND"
   | "MESSAGE_REPLY"
   | "ERASURE"
-  | "SETTINGS_UPDATE";
+  | "SETTINGS_UPDATE"
+  | "CANDIDATE_CREATE"
+  | "REGISTRATION_SUBMIT"
+  | "REGISTRATION_REJECT"
+  | "JOB_APPLICATION_SUBMIT"
+  | "JOB_APPLICATION_STATUS";
 
 /**
  * Writes an audit entry. Never throws — auditing must not break the user's action.

@@ -1,6 +1,5 @@
 "use client";
 
-import Link from "next/link";
 import { useActionState } from "react";
 import { AlertCircle, CheckCircle2, Loader2, LogIn } from "lucide-react";
 import { Alert, AlertDescription } from "@/components/ui/alert";
@@ -8,7 +7,7 @@ import { Button } from "@/components/ui/button";
 import { Field } from "@/components/forms/field";
 import { loginAction } from "../actions";
 
-export function LoginForm({ callbackUrl, reset }: { callbackUrl?: string; reset?: boolean }) {
+export function LoginForm({ callbackUrl, reset, ended }: { callbackUrl?: string; reset?: boolean; ended?: boolean }) {
   const [state, action, pending] = useActionState(loginAction, undefined);
 
   return (
@@ -19,6 +18,12 @@ export function LoginForm({ callbackUrl, reset }: { callbackUrl?: string; reset?
           <AlertDescription className="text-success">Password updated. Sign in with your new password.</AlertDescription>
         </Alert>
       )}
+      {ended && !state && (
+        <Alert>
+          <AlertCircle />
+          <AlertDescription>Your session has ended. Please sign in again.</AlertDescription>
+        </Alert>
+      )}
       {state?.error && (
         <Alert variant="destructive">
           <AlertCircle />
@@ -27,20 +32,19 @@ export function LoginForm({ callbackUrl, reset }: { callbackUrl?: string; reset?
       )}
 
       <input type="hidden" name="callbackUrl" value={callbackUrl ?? "/"} />
-      <Field label="Email" name="email" type="email" autoComplete="username" required autoFocus defaultValue={state?.email} errors={state?.fieldErrors?.email} />
       <Field
-        label="Password"
-        name="password"
-        type="password"
-        autoComplete="current-password"
+        label="Username"
+        name="username"
+        type="text"
+        autoComplete="username"
+        autoCapitalize="none"
+        spellCheck={false}
         required
-        errors={state?.fieldErrors?.password}
-        hint={
-          <Link href="/forgot-password" className="text-xs font-medium text-primary hover:underline">
-            Forgot password?
-          </Link>
-        }
+        autoFocus
+        defaultValue={state?.username}
+        errors={state?.fieldErrors?.username}
       />
+      <Field label="Password" name="password" type="password" autoComplete="current-password" required errors={state?.fieldErrors?.password} />
 
       <Button type="submit" size="lg" className="h-10 w-full" disabled={pending}>
         {pending ? <Loader2 className="animate-spin" /> : <LogIn />}

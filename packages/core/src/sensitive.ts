@@ -32,6 +32,7 @@ export const bankSchema = z
 export const epfoSchema = z
   .object({
     uan: t(30),
+    pfNo: t(40), // current PF number, entered in the app's Add employee form
     previousPfNo: t(40),
     previousEmployer: t(200),
     pfExitDate: t(40),
@@ -42,6 +43,11 @@ export const epfoSchema = z
     esicCovered: t(20),
     esicIpNo: t(40),
     previousEsicCode: t(40),
+    /** Per previous employer, entered in the app's Add employee form. */
+    previousEmployers: z
+      .array(z.object({ employer: t(200), epfoNo: t(40), exitProcessed: t(10), esicCode: t(40) }).strict())
+      .max(10)
+      .default([]),
   })
   .strict();
 
@@ -62,7 +68,7 @@ export const familySchema = z
   .strict();
 
 export const categorySchema = z
-  .object({ religion: t(60), category: t(80), caste: t(80), subCaste: t(80), casteCertificateIssuedBy: t(150), disability: t(60) })
+  .object({ religion: t(60), category: t(80), caste: t(80), subCaste: t(80), hasCasteCertificate: t(10), casteCertificateIssuedBy: t(150), disability: t(60) })
   .strict();
 
 export const salarySchema = z.object({ previous: z.array(z.object({ employer: t(200), salary: t(40) }).strict()).max(20).default([]) }).strict();
@@ -118,6 +124,6 @@ export function maskId(v: string | undefined | null, keep = 4): string {
 export const MASKED_FIELDS: Partial<Record<SensitiveGroup, readonly string[]>> = {
   identity: ["pan", "number"],
   bank: ["accountNumber", "upi"],
-  epfo: ["uan", "previousPfNo", "esicIpNo"],
+  epfo: ["uan", "pfNo", "previousPfNo", "esicIpNo", "epfoNo"],
   contactExtra: ["whatsapp"],
 };

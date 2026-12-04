@@ -11,6 +11,7 @@ export const PERMISSIONS = [
   "candidates:read_family",
   "candidates:read_category",
   "candidates:read_salary",
+  "candidates:create", // Add employee form + public registration queue (2026-12-02)
   "attendance:read",
   "tickets:read",
   "reports:read",
@@ -50,6 +51,7 @@ export const PERMISSION_LABELS: Record<Permission, string> = {
   "candidates:read_family": "See family details",
   "candidates:read_category": "See religion, caste and disability",
   "candidates:read_salary": "See previous employers' salary",
+  "candidates:create": "Add employees and handle public registrations",
   "attendance:read": "See attendance",
   "tickets:read": "See support tickets",
   "reports:read": "View reports",

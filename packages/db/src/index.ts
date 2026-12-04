@@ -1,5 +1,6 @@
 import { PrismaMariaDb } from "@prisma/adapter-mariadb";
 import { PrismaClient } from "./generated/client";
+import { sharedClient, type ClientCache } from "./client-cache";
 
 export * from "./generated/client";
 export * from "./permissions";
@@ -28,11 +29,11 @@ function createClient() {
   return new PrismaClient({ adapter: adapterFromUrl(url) });
 }
 
-const globalForPrisma = globalThis as unknown as { prisma?: PrismaClient };
+const globalForPrisma = globalThis as unknown as ClientCache<PrismaClient>;
 
-/** Singleton — avoids exhausting connections during Next.js hot reload. */
+/** Singleton shared by every bundle — avoids exhausting connections. See sharedClient for the rules. */
 function getClient(): PrismaClient {
-  return (globalForPrisma.prisma ??= createClient());
+  return sharedClient(globalForPrisma, PrismaClient, createClient, process.env.NODE_ENV === "production");
 }
 
 /**

@@ -16,7 +16,10 @@ datasource db {
 
 model User {
   id             String     @id @default(cuid())
-  email          String     @unique
+  /// Sign-in name (lower case; letters, digits, dot, dash, underscore). Replaced email sign-in on 2026-11-07.
+  username       String     @unique @db.VarChar(191)
+  /// No longer used to sign in or shown in the app; kept for existing records.
+  email          String?    @unique
   name           String?
   passwordHash   String
   isActive       Boolean    @default(true)
@@ -70,7 +73,7 @@ model PasswordResetToken {
 
 enum SourceAuthMode {
   MANUAL_SESSION // an admin signs in by hand (incl. OTP); the worker reuses that session
-  CREDENTIALS // the worker fills the login form with stored credentials (not yet enabled)
+  CREDENTIALS // the worker signs in by itself with the saved username + encrypted password (2026-11-07)
 }
 
 model SourceConnection {
@@ -81,6 +84,10 @@ model SourceConnection {
   authMode         SourceAuthMode @default(MANUAL_SESSION)
   username         String?
   encryptedSecret  String?        @db.Text // AES-256-GCM; decrypted only in the worker
+  /// Automatic sign-in status (CREDENTIALS mode): last success, last failure reason (never a secret), pending test.
+  autoLoginAt          DateTime?
+  autoLoginError       String?   @db.VarChar(300)
+  loginTestRequestedAt DateTime?
   encryptedSession String?        @db.MediumText // AES-256-GCM Playwright storageState
   sessionSavedAt   DateTime?
   isActive         Boolean        @default(true)
@@ -134,6 +141,7 @@ model District {
   candidates  Candidate[]
   assignments UserDistrictAssignment[]
   messages    DistrictMessage[]
+  jobApplications JobApplication[]
 }
 
 /// "Department/Project" on the source, e.g. PRADHAN MANTRI AWAS YOJANA
@@ -141,6 +149,7 @@ model DepartmentHead {
   id          String       @id @default(cuid())
   name        String       @unique
   subProjects SubProject[]
+  registrations CandidateRegistration[]
   candidates  Candidate[]
 }
 
@@ -149,6 +158,7 @@ model Department {
   id         String      @id @default(cuid())
   name       String      @unique
   candidates Candidate[]
+  registrations CandidateRegistration[]
 }
 
 model SubProject {
@@ -157,6 +167,7 @@ model SubProject {
   departmentHeadId String
   departmentHead   DepartmentHead @relation(fields: [departmentHeadId], references: [id])
   candidates       Candidate[]
+  registrations CandidateRegistration[]
 
   @@unique([departmentHeadId, name])
 }
@@ -165,6 +176,7 @@ model Designation {
   id         String      @id @default(cuid())
   name       String      @unique
   candidates Candidate[]
+  registrations CandidateRegistration[]
 }
 
 // ───────────── Candidate ─────────────
@@ -218,6 +230,10 @@ model Candidate {
   reviewPendingConfirmation Boolean      @default(false) // District Viewer decision awaiting District Admin confirmation
   reviewedAt                DateTime?
 
+  /// How the record arrived: the MahaHRD sync, an admin's "Add employee" form, or an approved public registration.
+  origin      CandidateOrigin @default(SYNC)
+  createdById String? // user who added it in the app (no relation: kept even if the user is deleted)
+
   profile     CandidateProfile?
   syncRecords SyncRecord[]
   documents   CandidateDocument[]
@@ -236,6 +252,7 @@ model Candidate {
   @@index([designationId])
   @@index([fullName])
   @@index([reviewStatus])
+  @@index([origin])
 }
 
 /// Approval-gated contact fields, kept apart so default queries and the AI never load them.
@@ -334,6 +351,18 @@ enum DocumentKind {
   RATION_CARD
   RESIDENCE_PROOF
   EXPERIENCE_LETTER
+  // resourcedata.in / mahahrd.com upload folders "graduation" and "pg" (2026-11-03)
+  GRADUATION_CERTIFICATE
+  POSTGRADUATION_CERTIFICATE
+  // Uploaded in the app's Add employee form (2026-12-02)
+  MEDICAL_CERTIFICATE
+  POLICE_VERIFICATION
+  TYPING_CERTIFICATE
+  APPOINTMENT_LETTER
+  RELIEVING_LETTER
+  CANCELLED_CHEQUE
+  CASTE_CERTIFICATE
+  ONBOARDING_FORM
 }
 
 enum DocumentStatus {
@@ -389,6 +418,43 @@ model DocumentPolicy {
 }
 
 // ───────────── Review (Phase 9.4) ─────────────
+
+enum CandidateOrigin {
+  SYNC
+  ADMIN
+  REGISTRATION
+}
+
+enum RegistrationStatus {
+  PENDING
+  APPROVED
+  REJECTED
+}
+
+/// Public "Candidate Registration" submissions (/register). No account is created; an admin
+/// reviews each one and either completes it into a Candidate (Add employee form) or rejects it.
+model CandidateRegistration {
+  id               String             @id @default(cuid())
+  departmentHeadId String
+  departmentHead   DepartmentHead     @relation(fields: [departmentHeadId], references: [id])
+  departmentId     String?
+  department       Department?        @relation(fields: [departmentId], references: [id])
+  subProjectId     String?
+  subProject       SubProject?        @relation(fields: [subProjectId], references: [id])
+  designationId    String?
+  designation      Designation?       @relation(fields: [designationId], references: [id])
+  fullName         String             @db.VarChar(150)
+  mobile           String             @db.VarChar(10)
+  status           RegistrationStatus @default(PENDING)
+  reviewNote       String?            @db.VarChar(300)
+  reviewedById     String?
+  reviewedAt       DateTime?
+  candidateId      String?            @unique // set when approved
+  createdAt        DateTime           @default(now())
+
+  @@index([status, createdAt])
+  @@index([mobile])
+}
 
 enum ReviewStatus {
   PENDING_REVIEW
@@ -677,4 +743,41 @@ model AuditLog {
 
   @@index([userId, createdAt])
   @@index([action, createdAt])
+}
+
+enum JobApplicationStatus {
+  PENDING
+  SHORTLISTED
+  SELECTED
+  REJECTED
+}
+
+/// A public application for an open post (/jobs). Kept apart from Candidate so applicants never appear in
+/// Resource Records or dashboard counts. Answers are AES-256-GCM encrypted; files live in private storage.
+model JobApplication {
+  id               String               @id @db.VarChar(32)
+  /// Slug of the post in apps/web/src/lib/jobs.ts
+  positionSlug     String               @db.VarChar(80)
+  districtId       String?
+  district         District?            @relation(fields: [districtId], references: [id], onDelete: SetNull)
+  fullName         String               @db.VarChar(150)
+  mobile           String               @db.VarChar(10)
+  /// Taluka of the dispensary applied for (Marathi, as in the source letter)
+  taluka           String?              @db.VarChar(80)
+  /// Dispensary applied for: id and name from apps/web/src/lib/jobs-offices.json
+  officeId         String?              @db.VarChar(8)
+  office           String?              @db.VarChar(150)
+  status           JobApplicationStatus @default(PENDING)
+  reviewNote       String?              @db.VarChar(300)
+  reviewedById     String?
+  reviewedAt       DateTime?
+  /// The validated form answers (JSON), encrypted and bound to this application's id
+  payloadEncrypted String               @db.LongText
+  /// [{ kind, slot, name, mime, size, sha256, key }] — files in private storage, each encrypted
+  files            Json
+  createdAt        DateTime             @default(now())
+
+  @@unique([positionSlug, mobile])
+  @@index([status, createdAt])
+  @@index([districtId])
 }

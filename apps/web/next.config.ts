@@ -18,18 +18,28 @@ const CSP = [
   "img-src 'self' data: blob:",
   "font-src 'self' data:",
   "connect-src 'self'",
-  "frame-src 'none'",
+  // blob: only: the Add employee form previews a chosen PDF before upload, from the user's own browser memory.
+  "frame-src blob:",
   "frame-ancestors 'none'",
   "object-src 'none'",
   "base-uri 'self'",
   "form-action 'self'",
 ].join("; ");
 
+// Optional path prefix, e.g. "/resourcedata" for https://brtechnobizz.tech/resourcedata. Empty locally.
+const basePath = (process.env.NEXT_PUBLIC_BASE_PATH ?? "").replace(/\/+$/, "");
+
 const nextConfig: NextConfig = {
+  basePath,
   output: "standalone",
   // Monorepo: include @di/* workspace packages in the standalone server bundle.
   outputFileTracingRoot: path.resolve(process.cwd(), "../.."),
   poweredByHeader: false,
+  experimental: {
+    // The Add employee form uploads up to ~25 documents of 2 MB each in one submission.
+    serverActions: { bodySizeLimit: "60mb" },
+    proxyClientMaxBodySize: "60mb",
+  },
   transpilePackages: ["@di/db", "@di/core"],
   serverExternalPackages: ["mariadb", "@prisma/adapter-mariadb", "bcryptjs", "exceljs"],
   turbopack: {

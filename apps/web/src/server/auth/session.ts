@@ -4,15 +4,15 @@ import { redirect } from "next/navigation";
 import { prisma, parsePermissions, type Permission } from "@di/db";
 import { effectivePermissions } from "@di/db/permissions";
 import { auth } from "@/auth";
-import { hasPermission } from "@/lib/rbac";
+import { districtScopeFor, hasPermission } from "@/lib/rbac";
 
 export type CurrentUser = {
   id: string;
-  email: string;
+  username: string;
   name: string | null;
   role: string;
   permissions: Permission[];
-  districtScopeIds: string[]; // empty = unrestricted
+  districtScopeIds: string[]; // empty = unrestricted (global roles only; see districtScopeFor)
 };
 
 /**
@@ -29,7 +29,7 @@ export const getCurrentUser = cache(async (): Promise<CurrentUser | null> => {
     where: { id },
     select: {
       id: true,
-      email: true,
+      username: true,
       name: true,
       isActive: true,
       role: { select: { name: true, permissions: true } },
@@ -40,19 +40,21 @@ export const getCurrentUser = cache(async (): Promise<CurrentUser | null> => {
 
   return {
     id: user.id,
-    email: user.email,
+    username: user.username,
     name: user.name,
     role: user.role.name,
     // Super Admin-only permissions (decisions, review comments) are removed for every other role here.
     permissions: effectivePermissions(user.role.name, parsePermissions(user.role.permissions)),
-    districtScopeIds: user.districtAssignments.map((d) => d.districtId),
+    // A District Admin/Viewer without an assigned district sees no records instead of all districts.
+    districtScopeIds: districtScopeFor(user.role.name, user.districtAssignments.map((d) => d.districtId)),
   };
 });
 
 /** For pages/server actions: redirects to login, or renders 403. */
 export async function requireUser(permission?: Permission | Permission[]): Promise<CurrentUser> {
   const user = await getCurrentUser();
-  if (!user) redirect("/login");
+  // The proxy only saw a valid cookie; the user is gone or disabled. Clear the session (no redirect loop).
+  if (!user) redirect("/session-ended");
   if (permission && !hasPermission(user.permissions, permission)) redirect("/403");
   return user;
 }
