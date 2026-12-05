@@ -1,11 +1,12 @@
 import type { Metadata } from "next";
-import { Manrope, Geist_Mono } from "next/font/google";
+import localFont from "next/font/local";
 import { TooltipProvider } from "@/components/ui/tooltip";
 import { Toaster } from "@/components/ui/sonner";
 import "./globals.css";
 
-const manrope = Manrope({ variable: "--font-sans", subsets: ["latin"] });
-const geistMono = Geist_Mono({ variable: "--font-geist-mono", subsets: ["latin"] });
+// Fonts ship with the code (latin, variable weight) so builds work on servers without internet access.
+const manrope = localFont({ src: "./fonts/manrope-latin.woff2", variable: "--font-sans", weight: "200 800", display: "swap" });
+const geistMono = localFont({ src: "./fonts/geist-mono-latin.woff2", variable: "--font-geist-mono", weight: "100 900", display: "swap" });
 
 export const metadata: Metadata = {
   title: { default: "Data Intelligence", template: "%s · Data Intelligence" },
