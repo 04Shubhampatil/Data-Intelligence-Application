@@ -1,5 +1,5 @@
 import Link from "next/link";
-import { ArrowRight, Building2, CircleCheck } from "lucide-react";
+import { ArrowRight, Building2, CircleCheck, CircleX } from "lucide-react";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
@@ -22,14 +22,14 @@ export function Positions({ position, taluka, offices }: { position: JobPosition
         </h2>
         <p className="text-sm text-muted-foreground" aria-live="polite">
           {open.length} {open.length === 1 ? "position" : "positions"} open
-          {filled > 0 && ` · ${filled} other ${filled === 1 ? "dispensary" : "dispensaries"} in this taluka already ${filled === 1 ? "has" : "have"} staff`}
+          {filled > 0 && ` · ${filled} ${filled === 1 ? "position is" : "positions are"} filled`}
         </p>
       </div>
 
       {open.length === 0 ? (
         <Card>
           <CardContent className="py-10 text-center">
-            <p className="font-medium">There is no vacancy in <span lang="mr">{taluka}</span> taluka right now.</p>
+            <p className="flex items-center justify-center gap-2 font-medium"><CircleX className="size-4 text-destructive" /> Filled — there is no vacancy in <span lang="mr">{taluka}</span> taluka right now.</p>
             <p className="mt-1 text-sm text-muted-foreground">Please choose another taluka above.</p>
           </CardContent>
         </Card>

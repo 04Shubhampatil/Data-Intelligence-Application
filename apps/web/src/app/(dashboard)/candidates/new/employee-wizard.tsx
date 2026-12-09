@@ -109,7 +109,24 @@ export type ApplicationMode = {
   action: (prev: EmployeeFormState, formData: FormData) => Promise<EmployeeFormState>;
 };
 
-export type RegistrationPrefill = { id: string; fullName: string; mobile: string; departmentHeadId: string; departmentId: string | null; subProjectId: string | null; designationId: string | null };
+export type RegistrationPrefill = {
+  id: string;
+  fullName: string;
+  mobile: string;
+  departmentHeadId: string;
+  departmentId: string | null;
+  subProjectId: string | null;
+  designationId: string | null;
+  prefix?: string | null;
+  firstName?: string | null;
+  lastName?: string | null;
+  fatherName?: string | null;
+  aadhaarLast4?: string | null;
+  districtId?: string | null;
+  taluka?: string | null;
+  positionSlug?: string | null;
+  officeId?: string | null;
+};
 
 const grid = "grid gap-4 sm:grid-cols-2 lg:grid-cols-3";
 const today = new Date().toISOString().slice(0, 10);
@@ -286,8 +303,9 @@ export function EmployeeWizard({ org, registration, application }: { org: OrgTre
   const opts = (list: { id: string; name: string }[]) => list.map((o) => ({ value: o.id, label: o.name }));
   const fromReg = (v: string | null | undefined) => (registration?.departmentHeadId === headId ? (v ?? "") : "");
 
-  const [first, ...rest] = (registration?.fullName ?? "").split(/\s+/);
-  const prefillLast = rest.join(" ");
+  const nameParts = registration?.fullName?.trim().split(/\s+/).filter(Boolean) ?? [];
+  const first = registration?.firstName ?? nameParts[0] ?? "";
+  const prefillLast = registration?.lastName ?? nameParts.slice(1).join(" ");
 
   useEffect(() => {
     window.scrollTo({ top: 0, behavior: "smooth" });
@@ -457,10 +475,10 @@ export function EmployeeWizard({ org, registration, application }: { org: OrgTre
           <div {...panel(0)} className="space-y-6">
             <div className="space-y-4">
               <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
-                <SelectField label="Prefix" name="prefix" options={PREFIXES} required errors={errors} placeholder="- Select -" />
+                <SelectField label="Prefix" name="prefix" options={PREFIXES} required errors={errors} placeholder="- Select -" defaultValue={registration?.prefix ?? undefined} />
                 <TextField label="Last name" name="lastName" required errors={errors} defaultValue={prefillLast} maxLength={60} />
                 <TextField label="First name" name="firstName" required errors={errors} defaultValue={first} maxLength={60} />
-                <TextField label="Father's / husband's name" name="fatherOrHusbandName" required errors={errors} maxLength={150} />
+                <TextField label="Father's / husband's name" name="fatherOrHusbandName" required errors={errors} defaultValue={registration?.fatherName ?? undefined} maxLength={150} />
               </div>
               <div className={grid}>
                 <TextField label="Candidate name (Marathi)" name="nameMarathi" required errors={errors} placeholder="उदा. राहुल पाटील" lang="mr" maxLength={150} />

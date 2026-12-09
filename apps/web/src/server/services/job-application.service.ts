@@ -12,6 +12,12 @@ import type { Upload } from "./onboarding.service";
 
 /** One stored file of an application, as kept in JobApplication.files. */
 export type ApplicationFile = { kind: DocumentKind; slot: number; name: string; mime: string; size: number; sha256: string; key: string };
+export class JobOfficeFilledError extends Error {
+  constructor() {
+    super("This position has already been filled.");
+    this.name = "JobOfficeFilledError";
+  }
+}
 
 const payloadAad = (id: string) => `di-application:${id}`;
 const fileAad = (id: string, kind: string, sha256: string) => `di-application-file:${id}:${kind}:${sha256}`;
@@ -45,23 +51,31 @@ export async function submitApplication(input: ApplicationInput, office: Office,
       files.push({ kind: u.kind, slot: u.slot, name: u.name, mime: u.mime, size: u.bytes.byteLength, sha256: sha, key });
     }
     const { website: _honeypot, decl: _raw, ...answers } = input;
-    await prisma.jobApplication.create({
-      data: {
-        id,
-        positionSlug: position.slug,
-        districtId: await districtIdFor(position.dbName),
-        fullName: [input.firstName, input.lastName].join(" ").replace(/\s+/g, " ").trim().slice(0, 150),
-        mobile: input.mobile,
-        taluka: office.taluka,
-        officeId: office.id,
-        office: office.name,
-        payloadEncrypted: encryptSecret(JSON.stringify(answers), undefined, payloadAad(id)),
-        files: files as unknown as Prisma.InputJsonValue,
-      },
+    const districtId = await districtIdFor(position.dbName);
+    await prisma.$transaction(async (tx) => {
+      await tx.jobApplication.create({
+        data: {
+          id,
+          positionSlug: position.slug,
+          districtId,
+          fullName: [input.firstName, input.lastName].join(" ").replace(/\s+/g, " ").trim().slice(0, 150),
+          mobile: input.mobile,
+          taluka: office.taluka,
+          officeId: office.id,
+          office: office.name,
+          payloadEncrypted: encryptSecret(JSON.stringify(answers), undefined, payloadAad(id)),
+          files: files as unknown as Prisma.InputJsonValue,
+        },
+      });
+      await tx.jobOfficeClaim.create({ data: { officeId: office.id, applicationId: id } });
     });
   } catch (e) {
     // Don't leave orphaned files behind when the row could not be written (e.g. a duplicate).
     await Promise.all(files.map((f) => storage.delete(f.key).catch(() => undefined)));
+    if ((e as { code?: string }).code === "P2002") {
+      const claim = await prisma.jobOfficeClaim.findUnique({ where: { officeId: office.id }, select: { officeId: true } });
+      if (claim) throw new JobOfficeFilledError();
+    }
     throw e;
   }
   return { id, reference: referenceOf(id) };

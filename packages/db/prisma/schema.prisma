@@ -142,6 +142,7 @@ model District {
   assignments UserDistrictAssignment[]
   messages    DistrictMessage[]
   jobApplications JobApplication[]
+  registrations CandidateRegistration[]
 }
 
 /// "Department/Project" on the source, e.g. PRADHAN MANTRI AWAS YOJANA
@@ -443,6 +444,16 @@ model CandidateRegistration {
   subProject       SubProject?        @relation(fields: [subProjectId], references: [id])
   designationId    String?
   designation      Designation?       @relation(fields: [designationId], references: [id])
+  prefix           String?            @db.VarChar(20)
+  firstName        String?            @db.VarChar(60)
+  lastName         String?            @db.VarChar(60)
+  fatherName       String?            @db.VarChar(150)
+  aadhaarLast4     String?            @db.VarChar(4)
+  districtId       String?
+  district         District?          @relation(fields: [districtId], references: [id])
+  taluka           String?            @db.VarChar(100)
+  positionSlug     String?            @db.VarChar(191)
+  officeId         String?            @db.VarChar(20)
   fullName         String             @db.VarChar(150)
   mobile           String             @db.VarChar(10)
   status           RegistrationStatus @default(PENDING)
@@ -776,8 +787,17 @@ model JobApplication {
   /// [{ kind, slot, name, mime, size, sha256, key }] — files in private storage, each encrypted
   files            Json
   createdAt        DateTime             @default(now())
+  vacancyClaim     JobOfficeClaim?
 
   @@unique([positionSlug, mobile])
   @@index([status, createdAt])
   @@index([districtId])
+}
+
+/// A successful application consumes the single vacancy represented by one dispensary.
+model JobOfficeClaim {
+  officeId       String         @id @db.VarChar(8)
+  applicationId  String         @unique @db.VarChar(32)
+  application    JobApplication @relation(fields: [applicationId], references: [id], onDelete: Cascade)
+  createdAt      DateTime       @default(now())
 }

@@ -23,12 +23,6 @@ export const JOB = {
     "पशुसंवर्धन विषयक अभ्यासक्रमातील पदविका उत्तीर्ण.",
     "पशुवैद्यकीय संस्थेमध्ये पशुधनास सेवा देण्यासाठी पशु नियंत्रित करणे, बांधणे, पकडणे, पाडणे इत्यादी कार्यामध्ये सक्षम.",
   ],
-  /** Labour Commissioner circular dated 05-08-2026, serial 48 (shops & commercial establishments), unskilled. Rupees per month. */
-  wages: [
-    { zone: "Zone 1", basic: 10021, special: 4134, minimum: 14155 },
-    { zone: "Zone 2", basic: 9425, special: 4134, minimum: 13559 },
-    { zone: "Zone 3", basic: 8828, special: 4134, minimum: 12962 },
-  ],
   source: "Commissionerate of Animal Husbandry letters dated 04-09-2026 and 15-09-2026",
 } as const;
 

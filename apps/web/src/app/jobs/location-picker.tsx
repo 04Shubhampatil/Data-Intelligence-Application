@@ -44,7 +44,7 @@ export function LocationPicker({
           <option value="">- Select district -</option>
           {districts.map((d) => (
             <option key={d.slug} value={d.slug}>
-              {d.district} ({d.districtMr}){d.vacant ? "" : " — no vacancy"}
+              {d.district} ({d.districtMr}){d.vacant ? ` — ${d.vacant} vacant` : " — Filled"}
             </option>
           ))}
         </select>
@@ -55,7 +55,7 @@ export function LocationPicker({
           <option value="">{district ? "- Select taluka -" : "Select a district first"}</option>
           {options.map((t) => (
             <option key={t.name} value={t.name}>
-              {t.name} — {t.vacant ? `${t.vacant} vacant` : "no vacancy"}
+              {t.name} — {t.vacant ? `${t.vacant} vacant` : "Filled"}
             </option>
           ))}
         </select>

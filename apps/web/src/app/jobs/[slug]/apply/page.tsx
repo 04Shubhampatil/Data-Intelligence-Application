@@ -7,6 +7,7 @@ import { EmployeeWizard } from "@/app/(dashboard)/candidates/new/employee-wizard
 import type { OrgTree } from "@/server/services/onboarding.service";
 import { findPosition, JOB, positionLabel } from "@/lib/jobs";
 import { LEVEL_LABEL, openOffice } from "@/lib/jobs-offices";
+import { isJobOfficeAvailable } from "@/server/services/job-vacancy.service";
 import { PublicShell } from "../../public-shell";
 import { applyAction } from "./actions";
 
@@ -28,6 +29,16 @@ export default async function ApplyPage({ params, searchParams }: PageProps<"/jo
   const officeId = (await searchParams).office;
   const office = openOffice(position, typeof officeId === "string" ? officeId : undefined);
   if (!office) redirect(`/jobs?district=${position.slug}`);
+  if (!(await isJobOfficeAvailable(office.id))) {
+    return (
+      <PublicShell>
+        <div className="space-y-4 rounded-xl border bg-card p-6 text-center">
+          <p className="text-lg font-semibold text-destructive">Filled — this position is no longer accepting applications.</p>
+          <Button variant="outline" asChild><Link href={`/jobs?district=${position.slug}`}>Choose another position</Link></Button>
+        </div>
+      </PublicShell>
+    );
+  }
 
   return (
     <PublicShell wide>
