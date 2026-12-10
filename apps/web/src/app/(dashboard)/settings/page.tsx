@@ -36,7 +36,7 @@ export default async function SettingsPage() {
       ? prisma.user.findMany({
           // District Admins see only District Viewers in their own districts (plus themselves for context).
           where: canManageAll
-            ? {}
+            ? (user.role === "SUPER_ADMIN" ? {} : { role: { name: { not: "HR" } } })
             : { OR: [{ id: user.id }, { role: { name: "DISTRICT_VIEWER" }, districtAssignments: { some: { districtId: { in: user.districtScopeIds } } } }] },
           orderBy: { createdAt: "asc" },
           select: {
@@ -56,6 +56,7 @@ export default async function SettingsPage() {
     : [];
   const docRows = DOCUMENT_KINDS.map((kind) => ({ kind, label: DOCUMENT_DEFS[kind].label, identity: DOCUMENT_DEFS[kind].identity, allowed: docPolicies.find((p) => p.kind === kind)?.allowed ?? DOCUMENT_DEFS[kind].defaultAllowed }));
   const assignableRoles = canManageAll ? ["ADMIN", "DISTRICT_ADMIN", "DISTRICT_VIEWER", "VIEWER"] : canManageUsers ? ["DISTRICT_VIEWER"] : [];
+  if (user.role === "SUPER_ADMIN") assignableRoles.push("HR");
 
   return (
     <>
@@ -99,6 +100,7 @@ export default async function SettingsPage() {
         <TabsContent value="roles">
           <RolesPanel
             canEdit={canManageAll}
+            canEditHr={user.role === "SUPER_ADMIN"}
             permissions={[...PERMISSIONS]}
             labels={PERMISSION_LABELS}
             roles={roles.map((r) => ({

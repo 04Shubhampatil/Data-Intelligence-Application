@@ -18,4 +18,6 @@ export async function rejectRegistrationAction(formData: FormData): Promise<void
   });
   if (r.count) await audit("REGISTRATION_REJECT", { userId: user.id, target: parsed.data.id });
   revalidatePath("/registrations");
+  revalidatePath("/applications");
+  revalidatePath("/applications/hr");
 }

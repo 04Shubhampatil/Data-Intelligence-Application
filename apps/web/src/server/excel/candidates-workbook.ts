@@ -27,7 +27,7 @@ export async function buildCandidatesWorkbook(opts: {
   generatedBy: string;
 }): Promise<Buffer> {
   const wb = new ExcelJS.Workbook();
-  wb.creator = "Data Intelligence";
+  wb.creator = "Resource Data";
   wb.created = new Date();
 
   const navy = "FF123F6B";

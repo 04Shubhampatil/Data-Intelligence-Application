@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { CASTES, employeeSchema, formToObject, linkProblem, percentage } from "@/lib/validation/onboarding";
 import { DECLARATION_KEYS, requiredDeclarations } from "@/lib/validation/declarations";
+import { applicationProgress } from "@/lib/validation/application-progress";
 
 /** A complete, valid Add employee submission (all 8 steps' required fields). */
 function valid(): Record<string, unknown> {
@@ -19,6 +20,16 @@ function valid(): Record<string, unknown> {
     decl: Object.fromEntries(DECLARATION_KEYS.map((k) => [k, "on"])),
   };
 }
+
+it("counts valid required fields and documents toward application progress", () => {
+  const fixed = { mobile: "7410009535", officeId: "o0002", positionSlug: "multipurpose-worker-pune" };
+  const fields = { email: "candidate@example.com", mobile: fixed.mobile, sameAsPermanent: "on" };
+  const base = applicationProgress(fields, [], undefined, fixed);
+  expect(applicationProgress({ ...fields, "edu.ssc.school": "Optional school", voterNo: "ABCD1234" }, [], undefined, fixed)).toEqual(base);
+  expect(applicationProgress({ ...fields, email: "invalid" }, [], undefined, fixed).percent).toBeLessThan(base.percent);
+  expect(applicationProgress(fields, ["file.BANK_PASSBOOK"], undefined, fixed).percent).toBeGreaterThan(base.percent);
+  expect(applicationProgress(fields, ["file.CANCELLED_CHEQUE"], undefined, fixed)).toEqual(base);
+});
 
 describe("declarations (step 9)", () => {
   it("records which declarations were accepted", () => {

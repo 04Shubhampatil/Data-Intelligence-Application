@@ -4,7 +4,7 @@ import { revalidatePath } from "next/cache";
 import { z } from "zod";
 import { requireUser } from "@/server/auth/session";
 import { audit } from "@/server/security/audit";
-import { setApplicationStatus } from "@/server/services/job-application.service";
+import { JobOfficeFilledError, setApplicationStatus } from "@/server/services/job-application.service";
 import { APPLICATION_STATUSES } from "@/lib/jobs";
 
 const schema = z.object({
@@ -18,8 +18,22 @@ export async function setApplicationStatusAction(formData: FormData): Promise<vo
   const user = await requireUser("candidates:create");
   const parsed = schema.safeParse({ id: formData.get("id"), status: formData.get("status"), note: formData.get("note") || undefined });
   if (!parsed.success) return;
-  const changed = await setApplicationStatus(parsed.data.id, parsed.data.status, parsed.data.note, user);
+  let changed;
+  try {
+    changed = await setApplicationStatus(parsed.data.id, parsed.data.status, parsed.data.note, user);
+  } catch (error) {
+    // Another candidate already holds this vacancy: nothing changes.
+    if (!(error instanceof JobOfficeFilledError)) throw error;
+    changed = false;
+  }
   if (changed) await audit("JOB_APPLICATION_STATUS", { userId: user.id, target: parsed.data.id, metadata: { status: parsed.data.status } });
   revalidatePath("/applications");
+  revalidatePath("/applications/hr");
   revalidatePath(`/applications/${parsed.data.id}`);
+  revalidatePath("/candidate/applications");
+  revalidatePath(`/candidate/applications/${parsed.data.id}`);
+  // Selecting fills the vacancy and moving a selected candidate to another stage frees it: vacancy counts change.
+  revalidatePath("/jobs");
+  revalidatePath("/");
+  revalidatePath("/candidates/new");
 }

@@ -13,7 +13,7 @@ export default async function DashboardLayout({ children }: LayoutProps<"/">) {
   const user = await requireUser();
   const items = navFor(user.permissions, user.role);
   const [unread, unreadMessages] = await Promise.all([
-    unreadNotificationCount(user),
+    user.role === "HR" ? Promise.resolve(0) : unreadNotificationCount(user),
     hasPermission(user.permissions, "messages:read") ? unreadMessageCount(user) : Promise.resolve(0),
   ]);
   const badges = { "/messages": unreadMessages };
@@ -34,7 +34,7 @@ export default async function DashboardLayout({ children }: LayoutProps<"/">) {
           </div>
           {hasPermission(user.permissions, "candidates:read") && <GlobalSearch />}
           <div className="ml-auto flex items-center gap-3">
-            <NotificationsBell initialUnread={unread} />
+            {user.role !== "HR" && <NotificationsBell initialUnread={unread} />}
             <UserMenu name={user.name} username={user.username} role={user.role} />
           </div>
         </header>

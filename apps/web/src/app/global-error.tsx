@@ -8,7 +8,7 @@ export default function GlobalError(props: { error: Error & { digest?: string };
   return (
     <html lang="en" className="h-full antialiased">
       <body className="min-h-full">
-        <title>Something went wrong · Data Intelligence</title>
+        <title>Something went wrong · Resource Data</title>
         <ErrorView {...props} fullPage />
       </body>
     </html>

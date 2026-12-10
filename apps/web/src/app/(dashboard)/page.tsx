@@ -2,7 +2,7 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { redirect } from "next/navigation";
 import {
-  ArrowDown, ArrowRight, ArrowUp, BarChart3, CalendarDays, CheckCircle2, Clock, Eye, FileBarChart, MapPinned, Megaphone,
+  ArrowDown, ArrowRight, ArrowUp, BarChart3, BriefcaseBusiness, CalendarDays, CheckCircle2, Clock, Eye, FileBarChart, MapPinned, Megaphone,
   PieChart, RefreshCw, Trophy, UserCog, Users, XCircle, Zap, type LucideIcon,
 } from "lucide-react";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
@@ -21,6 +21,7 @@ import { listThreads } from "@/server/services/message.service";
 import { formatDateTime, formatNumber, relativeTime } from "@/lib/format";
 import { hasPermission, homeFor } from "@/lib/rbac";
 import { cn } from "@/lib/utils";
+import { getJobVacancySnapshot } from "@/server/services/job-vacancy.service";
 
 export const metadata: Metadata = { title: "Dashboard" };
 
@@ -81,7 +82,9 @@ const viewAll = (href: string) => (
 );
 
 export default async function DashboardPage({ searchParams }: PageProps<"/">) {
-  const user = await requireUser("dashboard:read");
+  const user = await requireUser();
+  if (user.role === "HR") redirect(homeFor(user.role));
+  if (!hasPermission(user.permissions, "dashboard:read")) redirect("/403");
   // District roles have their own dashboards (design §6); the global dashboard stays for global roles.
   const home = homeFor(user.role);
   if (home !== "/") redirect(home);
@@ -89,10 +92,11 @@ export default async function DashboardPage({ searchParams }: PageProps<"/">) {
   const sp = await searchParams;
   const filters = overviewFilterSchema.parse({ district: sp.district, status: sp.status });
   const canMessages = hasPermission(user.permissions, "messages:read");
-  const [o, legacy, threads] = await Promise.all([
+  const [o, legacy, threads, vacancies] = await Promise.all([
     getOverview(user, filters),
     getDashboardData(user),
     canMessages ? listThreads(user, { take: 3 }) : Promise.resolve(null),
+    hasPermission(user.permissions, "candidates:create") ? getJobVacancySnapshot() : Promise.resolve(null),
   ]);
   const months = o.monthly.map((m) => m.month);
   const total = o.stats.total.value;
@@ -133,6 +137,20 @@ export default async function DashboardPage({ searchParams }: PageProps<"/">) {
         <StatCard label="Verified" value={o.stats.selected.value} icon={CheckCircle2} tint="bg-emerald-100 text-emerald-700" color={C.selected} trend={o.stats.selected.trend} series={o.stats.selected.series} months={months} />
         <StatCard label="Rejected" value={o.stats.rejected.value} icon={XCircle} tint="bg-rose-100 text-rose-700" color={C.rejected} trend={o.stats.rejected.trend} series={o.stats.rejected.series} months={months} goodWhenUp={false} />
       </div>
+      {vacancies && (
+        <Card>
+          <CardContent className="flex flex-wrap items-center justify-between gap-4">
+            <div className="flex items-center gap-3">
+              <span className="grid size-11 place-items-center rounded-full bg-blue-100 text-blue-700"><BriefcaseBusiness className="size-5" /></span>
+              <div>
+                <p className="text-2xl font-bold tabular-nums">{formatNumber(vacancies.totalAvailable)}</p>
+                <p className="text-sm text-muted-foreground">{vacancies.totalAvailable ? "Open job vacancies" : "All job vacancies are filled"}</p>
+              </div>
+            </div>
+            <Button variant="outline" asChild><Link href="/jobs" target="_blank">View jobs</Link></Button>
+          </CardContent>
+        </Card>
+      )}
 
       {/* District overview + review status */}
       <div className="grid gap-6 lg:grid-cols-12">

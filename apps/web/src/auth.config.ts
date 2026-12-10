@@ -4,7 +4,7 @@ import { BASE_PATH, stripBase, withBase } from "./lib/base-path";
 
 const PUBLIC_PATHS = ["/login"];
 /** Open to everyone, signed in or not: the public candidate registration form. */
-const OPEN_PATHS = ["/register", "/jobs"];
+const OPEN_PATHS = ["/register", "/jobs", "/candidate"];
 
 export function isPublicPath(pathname: string) {
   return PUBLIC_PATHS.some((p) => pathname === p || pathname.startsWith(`${p}/`));

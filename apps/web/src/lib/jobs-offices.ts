@@ -32,6 +32,14 @@ const BY_ID = new Map(ALL_OFFICES.map((o) => [o.id, o]));
 
 export const findOffice = (id: string | undefined | null) => (id ? BY_ID.get(id) : undefined);
 
+/** Applies successful-application claims without changing the source office data. */
+export function withVacancyClaims(offices: Office[], claimedOfficeIds: ReadonlySet<string>): Office[] {
+  return offices.map((office) => ({
+    ...office,
+    vacant: office.vacant && !claimedOfficeIds.has(office.id),
+  }));
+}
+
 /** Talukas of each district, alphabetical (Marathi), with vacancy counts — small enough to send to the browser. */
 export const TALUKA_OPTIONS: Record<string, TalukaOption[]> = Object.fromEntries(
   JOB_POSITIONS.map((p) => [

@@ -1,4 +1,5 @@
 import type { Metadata } from "next";
+import { placeLabel } from "@/lib/marathi-english";
 import Link from "next/link";
 import { notFound, redirect } from "next/navigation";
 import { ArrowLeft, Building2, MapPin } from "lucide-react";
@@ -7,8 +8,10 @@ import { EmployeeWizard } from "@/app/(dashboard)/candidates/new/employee-wizard
 import type { OrgTree } from "@/server/services/onboarding.service";
 import { findPosition, JOB, positionLabel } from "@/lib/jobs";
 import { LEVEL_LABEL, openOffice } from "@/lib/jobs-offices";
+import { isJobOfficeAvailable } from "@/server/services/job-vacancy.service";
 import { PublicShell } from "../../public-shell";
 import { applyAction } from "./actions";
+import { candidateSession } from "@/server/auth/candidate-session";
 
 export async function generateMetadata({ params }: PageProps<"/jobs/[slug]/apply">): Promise<Metadata> {
   const p = findPosition((await params).slug);
@@ -28,6 +31,17 @@ export default async function ApplyPage({ params, searchParams }: PageProps<"/jo
   const officeId = (await searchParams).office;
   const office = openOffice(position, typeof officeId === "string" ? officeId : undefined);
   if (!office) redirect(`/jobs?district=${position.slug}`);
+  const session = await candidateSession();
+  if (!(await isJobOfficeAvailable(office.id))) {
+    return (
+      <PublicShell>
+        <div className="space-y-4 rounded-xl border bg-card p-6 text-center">
+          <p className="text-lg font-semibold text-destructive">Filled — this position is no longer accepting applications.</p>
+          <Button variant="outline" asChild><Link href={`/jobs?district=${position.slug}`}>Choose another position</Link></Button>
+        </div>
+      </PublicShell>
+    );
+  }
 
   return (
     <PublicShell wide>
@@ -37,10 +51,10 @@ export default async function ApplyPage({ params, searchParams }: PageProps<"/jo
           <h1 className="text-2xl font-bold tracking-tight text-brand-navy">{JOB.title}</h1>
           <p className="mt-1 flex flex-wrap items-center gap-x-2 gap-y-1 text-sm text-muted-foreground">
             <span className="inline-flex items-center gap-1">
-              <Building2 className="size-3.5" /> <span lang="mr">{office.name}</span> · {LEVEL_LABEL[office.level]}
+              <Building2 className="size-3.5" /> {placeLabel(office.name)} · {LEVEL_LABEL[office.level]}
             </span>
             <span className="inline-flex items-center gap-1">
-              <MapPin className="size-3.5" /> <span lang="mr">{office.taluka}</span> taluka, {position.district} <span lang="mr">({position.districtMr})</span>
+              <MapPin className="size-3.5" /> {placeLabel(office.taluka)} taluka, {position.district}
             </span>
           </p>
         </div>
@@ -53,7 +67,7 @@ export default async function ApplyPage({ params, searchParams }: PageProps<"/jo
 
       <EmployeeWizard
         org={NO_ORG}
-        application={{ slug: position.slug, post: positionLabel(position), district: position.district, taluka: office.taluka, officeId: office.id, office: office.name, action: applyAction }}
+        application={{ slug: position.slug, post: positionLabel(position), district: position.district, taluka: office.taluka, officeId: office.id, office: office.name, mobile: session?.mobile, action: applyAction }}
       />
     </PublicShell>
   );

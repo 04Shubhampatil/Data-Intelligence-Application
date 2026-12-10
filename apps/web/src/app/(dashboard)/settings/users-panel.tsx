@@ -33,6 +33,7 @@ const ROLE_OPTIONS: RoleOption[] = [
   { value: "DISTRICT_ADMIN", label: "District Admin", hint: "assigned districts, monitors reviews", districts: "many" },
   { value: "DISTRICT_VIEWER", label: "District Viewer", hint: "one district, reviews candidates", districts: "one" },
   { value: "VIEWER", label: "Viewer", hint: "read-only", districts: "optional" },
+  { value: "HR", label: "HR", hint: "job applications across all districts", districts: "none" },
 ];
 
 function useToast(state: UserActionState) {
@@ -140,11 +141,11 @@ function UserRowItem({ u, isSelf, districts, roleOptions }: { u: UserRow; isSelf
           <p className="text-xs text-muted-foreground">{u.username}</p>
         </td>
         <td className="py-2.5 pr-4">
-          {editable ? (
+          {editable && u.role !== "HR" ? (
             <Select value={u.role} onValueChange={(v) => run(() => setUserRoleAction(u.id, v))} disabled={pending}>
               <SelectTrigger className="h-8 w-40 bg-card"><SelectValue /></SelectTrigger>
               <SelectContent>
-                {roleOptions.map((r) => <SelectItem key={r.value} value={r.value}>{r.label}</SelectItem>)}
+                {roleOptions.filter((r) => r.value !== "HR").map((r) => <SelectItem key={r.value} value={r.value}>{r.label}</SelectItem>)}
               </SelectContent>
             </Select>
           ) : (
@@ -189,7 +190,7 @@ function UserRowItem({ u, isSelf, districts, roleOptions }: { u: UserRow; isSelf
       {panel === "password" && editable && (
         <tr><td colSpan={6} className="pb-3"><ResetPasswordForm userId={u.id} name={u.name ?? u.username} onDone={() => setPanel("none")} /></td></tr>
       )}
-      {panel === "districts" && editable && (
+      {panel === "districts" && editable && mode !== "none" && (
         <tr>
           <td colSpan={6} className="pb-3">
             <div className="space-y-3 rounded-xl border bg-muted/30 p-3">
@@ -229,7 +230,7 @@ function CreateUserForm({ roleOptions, districts, onDone }: { roleOptions: RoleO
   return (
     <form action={action} className="space-y-3 rounded-xl border bg-muted/30 p-4">
       <input type="hidden" name="role" value={role} />
-      <input type="hidden" name="districtIds" value={picked.join(",")} />
+      {role !== "HR" && <input type="hidden" name="districtIds" value={picked.join(",")} />}
       <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
         <div className="space-y-1.5">
           <Label htmlFor="nu-name">Name</Label>
@@ -255,10 +256,10 @@ function CreateUserForm({ roleOptions, districts, onDone }: { roleOptions: RoleO
           </Select>
         </div>
       </div>
-      <div className="space-y-1.5">
+      {role !== "HR" && <div className="space-y-1.5">
         <Label>{mode === "one" ? "Assigned district" : "Assigned districts"}</Label>
         <DistrictPicker districts={districts} value={picked} onChange={setPicked} mode={mode} />
-      </div>
+      </div>}
       <div className="flex gap-2">
         <Button type="submit" disabled={pending || ((mode === "one" || mode === "many") && picked.length === 0)}>
           {pending ? <Loader2 className="animate-spin" /> : <UserPlus />} Create user

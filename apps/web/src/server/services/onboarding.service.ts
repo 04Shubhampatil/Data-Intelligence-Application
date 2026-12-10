@@ -312,7 +312,7 @@ export type Upload = { kind: DocumentKind; slot: number; name: string; mime: str
  * file's bytes, not its name: only JPG, PNG and PDF up to 2 MB are taken, and ClamAV scans each one
  * when it is configured. Returns field errors keyed by the input name.
  */
-export async function readUploads(fd: FormData): Promise<{ uploads: Upload[]; fieldErrors: Record<string, string> }> {
+export async function readUploads(fd: FormData, { requireAll = true }: { requireAll?: boolean } = {}): Promise<{ uploads: Upload[]; fieldErrors: Record<string, string> }> {
   const uploads: Upload[] = [];
   const fieldErrors: Record<string, string> = {};
   for (const [key, value] of fd.entries()) {
@@ -342,7 +342,7 @@ export async function readUploads(fd: FormData): Promise<{ uploads: Upload[]; fi
     }
     uploads.push({ kind, slot, name: value.name.slice(0, 200) || `${kind}.${DOCUMENT_MIME_EXT[mime]}`, mime, bytes });
   }
-  for (const kind of REQUIRED_UPLOADS) {
+  for (const kind of requireAll ? REQUIRED_UPLOADS : []) {
     if (!uploads.some((u) => u.kind === kind) && !fieldErrors[`file.${kind}`]) fieldErrors[`file.${kind}`] = `Upload the ${DOCUMENT_DEFS[kind].label.toLowerCase()}`;
   }
   return { uploads, fieldErrors };

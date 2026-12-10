@@ -10,7 +10,7 @@ export function Brand({ tone = "light" }: { tone?: "light" | "dark" }) {
       </div>
       <div className="leading-tight">
         <p className={cn("text-[15px] font-bold tracking-tight", tone === "dark" ? "text-white" : "text-brand-navy")}>
-          Data <span className="block -mt-0.5">Intelligence</span>
+          Resource <span className="block -mt-0.5">Data</span>
         </p>
         <p className={cn("text-[10px] font-medium", tone === "dark" ? "text-white/55" : "text-muted-foreground")}>Resource Analytics</p>
       </div>

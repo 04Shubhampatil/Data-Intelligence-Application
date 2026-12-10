@@ -12,7 +12,7 @@ import { isReservedFor } from "@di/db/permissions";
 type RoleInfo = { name: string; label: string; description: string | null; permissions: string[]; users: number };
 
 /** Permission matrix. Super Admin always has everything; others are editable by a Super Admin. */
-export function RolesPanel({ roles, permissions, labels, canEdit }: { roles: RoleInfo[]; permissions: string[]; labels: Record<string, string>; canEdit: boolean }) {
+export function RolesPanel({ roles, permissions, labels, canEdit, canEditHr }: { roles: RoleInfo[]; permissions: string[]; labels: Record<string, string>; canEdit: boolean; canEditHr: boolean }) {
   const [pending, start] = useTransition();
   const toggle = (role: string, permission: string, enabled: boolean) =>
     start(async () => {
@@ -53,7 +53,7 @@ export function RolesPanel({ roles, permissions, labels, canEdit }: { roles: Rol
                   const has = r.permissions.includes(p);
                   // Decisions and review comments are reserved for the Super Admin and can't be granted to other roles.
                   const reserved = isReservedFor(r.name, p);
-                  const locked = r.name === "SUPER_ADMIN" || !canEdit || reserved;
+                  const locked = r.name === "SUPER_ADMIN" || (r.name === "HR" && !canEditHr) || !canEdit || reserved;
                   return (
                     <td key={r.name} className="px-3 py-2 text-center">
                       {locked ? (

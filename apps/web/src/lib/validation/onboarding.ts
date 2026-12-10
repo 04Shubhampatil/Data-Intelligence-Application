@@ -80,30 +80,30 @@ export const BANKS = [
 
 /** Education blocks on step 3, in the source's order. SSC and HSC have a fixed qualification. */
 export const EDUCATION_LEVELS = [
-  { key: "ssc", title: "10th / SSC", qualification: "SSC", file: "SSC_CERTIFICATE", upload: "Upload SSC certificate" },
-  { key: "hsc", title: "12th / HSC", qualification: "HSC", file: "HSC_CERTIFICATE", upload: "Upload HSC certificate" },
-  { key: "grad", title: "Graduate education", qualification: undefined, file: "GRADUATION_CERTIFICATE", upload: "Upload graduation certificate" },
-  { key: "pg", title: "Post graduate education", qualification: undefined, file: "POSTGRADUATION_CERTIFICATE", upload: "Upload post graduate certificate" },
+  { key: "ssc", title: "10th / SSC", qualification: "SSC", file: "SSC_CERTIFICATE", upload: "Upload SSC Certificate" },
+  { key: "hsc", title: "12th / HSC", qualification: "HSC", file: "HSC_CERTIFICATE", upload: "Upload HSC Certificate" },
+  { key: "grad", title: "Graduate education", qualification: undefined, file: "GRADUATION_CERTIFICATE", upload: "Upload Graduation Certificate" },
+  { key: "pg", title: "Post graduate education", qualification: undefined, file: "POSTGRADUATION_CERTIFICATE", upload: "Upload Post Graduate Certificate" },
 ] as const;
 
 /** Upload boxes on step 4 ("Candidate documents"), in the source's order. */
 export const DOCUMENT_UPLOADS = [
-  { kind: "PROFILE_PHOTO", label: "Profile picture" },
-  { kind: "AADHAAR_FRONT", label: "Aadhaar card front", required: true },
-  { kind: "AADHAAR_BACK", label: "Aadhaar card back", required: true },
-  { kind: "PAN", label: "PAN card", required: true },
-  { kind: "VOTER_ID", label: "Voter card" },
-  { kind: "DRIVING_LICENCE", label: "Driving license" },
+  { kind: "PROFILE_PHOTO", label: "Profile Picture" },
+  { kind: "AADHAAR_FRONT", label: "Aadhaar Card Front", required: true },
+  { kind: "AADHAAR_BACK", label: "Aadhaar Card Back", required: true },
+  { kind: "PAN", label: "PAN Card", required: true },
+  { kind: "VOTER_ID", label: "Voter Card" },
+  { kind: "DRIVING_LICENCE", label: "Driving License" },
   { kind: "PASSPORT", label: "Passport" },
-  { kind: "RATION_CARD", label: "Ration card" },
-  { kind: "RESIDENCE_PROOF", label: "Residence proof" },
-  { kind: "MEDICAL_CERTIFICATE", label: "Medical certificate" },
-  { kind: "POLICE_VERIFICATION", label: "Police verification" },
-  { kind: "TYPING_CERTIFICATE", label: "Typing certificate" },
+  { kind: "RATION_CARD", label: "Ration Card" },
+  { kind: "RESIDENCE_PROOF", label: "Residence Proof" },
+  { kind: "MEDICAL_CERTIFICATE", label: "Medical Certificate" },
+  { kind: "POLICE_VERIFICATION", label: "Police Verification" },
+  { kind: "TYPING_CERTIFICATE", label: "Typing Certificate" },
   { kind: "RESUME", label: "Resume" },
-  { kind: "APPOINTMENT_LETTER", label: "Last employer appointment / offer letter" },
-  { kind: "EXPERIENCE_LETTER", label: "Last employer experience letter" },
-  { kind: "RELIEVING_LETTER", label: "Last employer relieving letter" },
+  { kind: "APPOINTMENT_LETTER", label: "Last Employer Appointment / Offer Letter" },
+  { kind: "EXPERIENCE_LETTER", label: "Last Employer Experience Letter" },
+  { kind: "RELIEVING_LETTER", label: "Last Employer Relieving Letter" },
 ] as const;
 
 /** Uploads the server insists on (the browser checks them too). */
@@ -307,15 +307,23 @@ export type EmployeeInput = z.output<typeof employeeSchema>;
  * Public job application (/jobs/<post>/apply): the same form without the admin-only official fields
  * (type of employee, department, project, designation, posting district, joining date, official email).
  */
-export const applicationSchema = z
-  .object({
+const applicationFields = {
     ...applicantFields,
     positionSlug: z.string().refine((s) => JOB_SLUGS.includes(s), "Choose a post from the jobs page"),
     officeId: z.string({ error: "Choose a position on the jobs page" }).regex(/^o\d{4}$/, "Choose a position on the jobs page"),
     website: z.string().max(0).optional(), // honeypot: real people never fill it
-  })
-  .transform(finish);
+};
+export const applicationSchema = z.object(applicationFields).transform(finish);
 export type ApplicationInput = z.output<typeof applicationSchema>;
+
+/** Only the server can supply the last four digits of an Aadhaar validated in a saved draft. */
+export function linkedApplicationSchema(savedAadhaar: string | undefined) {
+  return savedAadhaar
+    ? z.object({ ...applicationFields, aadhaarNo: z.union([applicantFields.aadhaarNo, z.literal(savedAadhaar)]) }).transform(finish)
+    : applicationSchema;
+}
+
+export { applicantFields, address };
 
 /** Percentage from marks obtained / total marks, as the source shows it (2 decimals). */
 export function percentage(obtained?: string, total?: string): string | undefined {
@@ -345,13 +353,16 @@ export function formToObject(fd: FormData): Record<string, unknown> {
   for (const [key, value] of fd.entries()) {
     if (typeof value !== "string" || key.startsWith("$")) continue; // skip files and React's action fields
     const parts = key.split(".");
+    if (parts.some((part) => !part || ["__proto__", "prototype", "constructor"].includes(part) || (/^\d+$/.test(part) && Number(part) > 20))) continue;
     let node: Record<string, unknown> | unknown[] = out;
     parts.forEach((part, i) => {
       const last = i === parts.length - 1;
       const k: string | number = /^\d+$/.test(part) ? Number(part) : part;
       const container = node as Record<string | number, unknown>;
       if (last) container[k] = value;
-      else node = (container[k] ??= /^\d+$/.test(parts[i + 1]!) ? [] : {}) as Record<string, unknown> | unknown[];
+      else if (!Object.hasOwn(container, k) || typeof container[k] !== "object" || container[k] === null) {
+        node = (container[k] = /^\d+$/.test(parts[i + 1]!) ? [] : {}) as Record<string, unknown> | unknown[];
+      } else node = container[k] as Record<string, unknown> | unknown[];
     });
   }
   for (const k of ["certificates", "employment"]) if (Array.isArray(out[k])) out[k] = (out[k] as unknown[]).filter(Boolean);

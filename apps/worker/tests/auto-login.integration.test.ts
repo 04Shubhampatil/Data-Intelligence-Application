@@ -67,11 +67,11 @@ describe.skipIf(!hasDb)("automatic source sign-in (fake MahaHRD, real browser)",
     await new Promise<void>((r) => server.listen(0, "127.0.0.1", () => r()));
     base = `http://127.0.0.1:${(server.address() as AddressInfo).port}`;
     connId = (await prisma.sourceConnection.create({ data: { name: TAG, adapterKey: "mahahrd", baseUrl: base } })).id;
-  });
+  }, 60_000);
 
   afterAll(async () => {
-    await prisma.sourceConnection.deleteMany({ where: { id: connId } });
-    await new Promise((r) => server.close(r));
+    if (connId) await prisma.sourceConnection.deleteMany({ where: { id: connId } });
+    if (server) await new Promise((r) => server.close(r));
   });
 
   const savePassword = (password: string) =>

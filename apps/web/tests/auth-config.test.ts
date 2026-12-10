@@ -57,6 +57,9 @@ describe("proxy authorization", () => {
     expect(location(run("GET", "/resourcedata/login", true))).toBe("https://example.test/resourcedata");
     expect(run("POST", "/resourcedata/login", true)).toBe(true);
     expect(run("GET", "/resourcedata/session-ended", true)).toBe(true);
+    expect(run("POST", "/resourcedata/candidate/login", false)).toBe(true);
+    expect(run("GET", "/resourcedata/candidate/applications", false)).toBe(true);
+    expect(run("GET", "/resourcedata/candidate/applications/app/documents/0", false)).toBe(true);
   });
 
   it("/session-ended is never redirected (it clears a stale session; prevents a redirect loop)", async () => {

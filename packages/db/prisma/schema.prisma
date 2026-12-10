@@ -45,6 +45,17 @@ model User {
   sentMessages     DistrictMessage[]  @relation("SentMessages")
   messageReceipts  MessageRecipient[]
   notifications    Notification[]
+  hrJobScopes      HrJobScope[]
+  hrDrafts         CandidateRegistration[] @relation("HrDraftAssignee")
+  hrApplications   JobApplication[] @relation("HrApplicationAssignee")
+}
+
+model HrJobScope {
+  userId   String
+  key      String @db.VarChar(100)
+  user     User   @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@id([userId, key])
 }
 
 model Role {
@@ -142,6 +153,7 @@ model District {
   assignments UserDistrictAssignment[]
   messages    DistrictMessage[]
   jobApplications JobApplication[]
+  registrations CandidateRegistration[]
 }
 
 /// "Department/Project" on the source, e.g. PRADHAN MANTRI AWAS YOJANA
@@ -443,6 +455,16 @@ model CandidateRegistration {
   subProject       SubProject?        @relation(fields: [subProjectId], references: [id])
   designationId    String?
   designation      Designation?       @relation(fields: [designationId], references: [id])
+  prefix           String?            @db.VarChar(20)
+  firstName        String?            @db.VarChar(60)
+  lastName         String?            @db.VarChar(60)
+  fatherName       String?            @db.VarChar(150)
+  aadhaarLast4     String?            @db.VarChar(4)
+  districtId       String?
+  district         District?          @relation(fields: [districtId], references: [id])
+  taluka           String?            @db.VarChar(100)
+  positionSlug     String?            @db.VarChar(191)
+  officeId         String?            @db.VarChar(20)
   fullName         String             @db.VarChar(150)
   mobile           String             @db.VarChar(10)
   status           RegistrationStatus @default(PENDING)
@@ -451,9 +473,26 @@ model CandidateRegistration {
   reviewedAt       DateTime?
   candidateId      String?            @unique // set when approved
   createdAt        DateTime           @default(now())
+  draftEncrypted   String?            @db.LongText
+  draftFiles       Json?
+  draftRevision    Int                @default(0)
+  lastActivityAt   DateTime?
+  application      JobApplication?
+  hrAssigneeId     String?
+  hrAssignee       User? @relation("HrDraftAssignee", fields: [hrAssigneeId], references: [id], onDelete: SetNull)
 
   @@index([status, createdAt])
   @@index([mobile])
+  @@index([hrAssigneeId])
+}
+
+model CandidateAccount {
+  mobile           String    @id @db.VarChar(10)
+  otpHash          String?   @db.VarChar(64)
+  otpExpiresAt     DateTime?
+  otpIssuedAt      DateTime?
+  otpAttempts      Int       @default(0)
+  sessionVersion   Int       @default(0)
 }
 
 enum ReviewStatus {
@@ -747,6 +786,7 @@ model AuditLog {
 
 enum JobApplicationStatus {
   PENDING
+  UNDER_REVIEW
   SHORTLISTED
   SELECTED
   REJECTED
@@ -776,8 +816,43 @@ model JobApplication {
   /// [{ kind, slot, name, mime, size, sha256, key }] — files in private storage, each encrypted
   files            Json
   createdAt        DateTime             @default(now())
+  vacancyClaim     JobOfficeClaim?
+  registrationId   String?              @unique
+  registration     CandidateRegistration? @relation(fields: [registrationId], references: [id], onDelete: SetNull)
+  publicMobile     String?              @db.VarChar(10)
+  /// True when the applicant was signed in with an OTP-verified mobile while applying on the public form.
+  mobileVerified   Boolean              @default(false)
+  hrAssigneeId     String?
+  hrAssignee       User? @relation("HrApplicationAssignee", fields: [hrAssigneeId], references: [id], onDelete: SetNull)
+  decisions        JobApplicationDecision[]
 
-  @@unique([positionSlug, mobile])
+  @@unique([positionSlug, publicMobile])
+  @@index([mobile])
   @@index([status, createdAt])
   @@index([districtId])
+  @@index([hrAssigneeId])
+}
+
+model JobApplicationDecision {
+  id             String @id @default(cuid())
+  applicationId  String @db.VarChar(32)
+  application    JobApplication @relation(fields: [applicationId], references: [id], onDelete: Cascade)
+  previousStatus JobApplicationStatus?
+  status         JobApplicationStatus
+  reviewerId     String?
+  reviewerName   String? @db.VarChar(191)
+  reviewerRole   String? @db.VarChar(191)
+  reason         String? @db.VarChar(300)
+  decidedAt      DateTime @default(now())
+
+  @@index([applicationId, decidedAt])
+}
+
+/// The selected candidate for one dispensary. Each dispensary is a single vacancy: it is filled only when HR selects
+/// a candidate, so many candidates can apply for it while it is open, and only one can be selected.
+model JobOfficeClaim {
+  officeId       String         @id @db.VarChar(8)
+  applicationId  String         @unique @db.VarChar(32)
+  application    JobApplication @relation(fields: [applicationId], references: [id], onDelete: Cascade)
+  createdAt      DateTime       @default(now())
 }

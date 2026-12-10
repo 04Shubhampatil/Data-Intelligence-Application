@@ -48,7 +48,7 @@ describe("applicationSchema", () => {
 });
 
 describe("dispensaries by district and taluka", async () => {
-  const { ALL_OFFICES, TALUKA_OPTIONS, officesIn, openOffice } = await import("@/lib/jobs-offices");
+  const { ALL_OFFICES, TALUKA_OPTIONS, officesIn, openOffice, withVacancyClaims } = await import("@/lib/jobs-offices");
 
   it("has every dispensary of the letter, with the same vacancy totals", () => {
     const count = (level: "state" | "local", vacant?: boolean) => ALL_OFFICES.filter((o) => o.level === level && (vacant === undefined || o.vacant === vacant)).length;
@@ -79,6 +79,17 @@ describe("dispensaries by district and taluka", async () => {
     expect(openOffice(pune, filled.id)).toBeUndefined();
     expect(openOffice(pune, elsewhere.id)).toBeUndefined();
     expect(openOffice(pune, "o9999")).toBeUndefined();
+  });
+
+  it("decreases vacancy totals only for claimed offices and never reopens source-filled offices", () => {
+    const first = ALL_OFFICES.find((office) => office.vacant)!;
+    const sourceFilled = ALL_OFFICES.find((office) => !office.vacant)!;
+    const before = ALL_OFFICES.filter((office) => office.vacant).length;
+    const updated = withVacancyClaims(ALL_OFFICES, new Set([first.id, sourceFilled.id]));
+
+    expect(updated.filter((office) => office.vacant)).toHaveLength(before - 1);
+    expect(updated.find((office) => office.id === first.id)?.vacant).toBe(false);
+    expect(updated.find((office) => office.id === sourceFilled.id)?.vacant).toBe(false);
   });
 });
 
