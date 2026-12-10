@@ -1,5 +1,6 @@
 import { DOCUMENT_DEFS } from "@di/core";
-import { authorizeApi } from "@/server/auth/session";
+import { getCurrentUser } from "@/server/auth/session";
+import { canReadJobApplications } from "@/server/services/hr-application-scope";
 import { readApplicationFile } from "@/server/services/job-application.service";
 import { audit } from "@/server/security/audit";
 import { rateLimit } from "@/server/security/rate-limit";
@@ -13,8 +14,9 @@ const notFound = () => new Response("Not found", { status: 404, headers: { "Cach
  *  3. every view and download is written to the audit log.
  */
 export async function GET(request: Request, ctx: RouteContext<"/api/applications/[id]/files/[index]">) {
-  const { user, error } = await authorizeApi("candidates:create");
-  if (error) return error;
+  const user = await getCurrentUser();
+  if (!user) return Response.json({ error: "Unauthorized" }, { status: 401 });
+  if (!canReadJobApplications(user)) return Response.json({ error: "Forbidden" }, { status: 403 });
   const { id, index } = await ctx.params;
   if (!/^[a-f0-9]{24}$/.test(id) || !/^\d{1,3}$/.test(index)) return notFound();
   if (!rateLimit(`appfile:${user.id}`, 300, 10 * 60_000).ok) return new Response("Too many requests", { status: 429, headers: { "Retry-After": "60" } });

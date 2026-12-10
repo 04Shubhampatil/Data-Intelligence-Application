@@ -1,73 +1,96 @@
 import Link from "next/link";
-import { ArrowRight, Building2, CircleCheck, CircleX } from "lucide-react";
-import { Badge } from "@/components/ui/badge";
+import { ArrowRight, BriefcaseBusiness, Building2, CircleX, MapPin, UserRound } from "lucide-react";
 import { Button } from "@/components/ui/button";
-import { Card, CardContent } from "@/components/ui/card";
 import { JOB, type JobPosition } from "@/lib/jobs";
-import { LEVEL_LABEL, LEVEL_LABEL_MR, type Office } from "@/lib/jobs-offices";
+import { LEVEL_LABEL, type Office, type TalukaOption } from "@/lib/jobs-offices";
+import { placeLabel } from "@/lib/marathi-english";
 
-/**
- * Step two of the jobs page: the vacant posts in the chosen taluka. There is one post (Multipurpose Worker), so each
- * card is titled by its dispensary — that is what differs from card to card.
- */
-export function Positions({ position, taluka, offices }: { position: JobPosition; taluka: string; offices: Office[] }) {
-  const open = offices.filter((o) => o.vacant);
-  const filled = offices.length - open.length;
+function Heading({ title, total }: { title: React.ReactNode; total: number }) {
+  return (
+    <div className="flex flex-wrap items-center justify-between gap-3">
+      <h2 id="positions-heading" className="flex items-center gap-2.5 text-lg font-bold tracking-tight text-brand-navy">
+        <BriefcaseBusiness className="size-5 shrink-0 text-primary" /> {title}
+      </h2>
+      <span aria-live="polite" className="rounded-full bg-primary/10 px-3 py-1 text-xs font-semibold text-primary">
+        Total positions: {total.toLocaleString("en-IN")}
+      </span>
+    </div>
+  );
+}
 
+function PositionCard({ name, badge, district, taluka, href, cta }: {
+  name: string; badge?: string; district: string; taluka: string; href: string; cta: string;
+}) {
+  return (
+    <li className="flex flex-col gap-3 rounded-2xl border bg-card p-4 shadow-sm transition-shadow hover:shadow-md">
+      <div className="flex items-start justify-between gap-2">
+        <div className="flex min-w-0 items-center gap-2.5">
+          <span className="grid size-9 shrink-0 place-items-center rounded-lg bg-primary/10 text-primary"><Building2 className="size-4" /></span>
+          <h3 className="truncate text-lg font-bold text-brand-navy">{name}</h3>
+        </div>
+        {badge && <span className="shrink-0 rounded-full bg-success/10 px-2.5 py-0.5 text-xs font-semibold text-success">{badge}</span>}
+      </div>
+      <dl className="space-y-1 text-sm text-muted-foreground">
+        <div className="flex items-center gap-2"><MapPin className="size-3.5 shrink-0" /><dt>District:</dt><dd className="text-foreground">{district}</dd></div>
+        <div className="flex items-center gap-2"><UserRound className="size-3.5 shrink-0" /><dt>Taluka:</dt><dd className="text-foreground">{taluka}</dd></div>
+      </dl>
+      <Button asChild className="mt-auto w-full">
+        <Link href={href} scroll={cta !== "Apply"}>{cta} <ArrowRight /></Link>
+      </Button>
+    </li>
+  );
+}
+
+/** District chosen, no taluka yet: one card per taluka that still has open positions. */
+export function TalukaPositions({ position, talukas }: { position: JobPosition; talukas: TalukaOption[] }) {
+  const open = talukas.filter((t) => t.vacant > 0).sort((a, b) => b.vacant - a.vacant);
+  const total = open.reduce((sum, t) => sum + t.vacant, 0);
   return (
     <section id="positions" aria-labelledby="positions-heading" className="scroll-mt-6 space-y-4">
-      <div>
-        <h2 id="positions-heading" className="text-xl font-bold tracking-tight text-brand-navy">
-          {JOB.title} — open positions in <span lang="mr">{taluka}</span> taluka, {position.district}
-        </h2>
-        <p className="text-sm text-muted-foreground" aria-live="polite">
-          {open.length} {open.length === 1 ? "position" : "positions"} open
-          {filled > 0 && ` · ${filled} ${filled === 1 ? "position is" : "positions are"} filled`}
-        </p>
-      </div>
-
-      {open.length === 0 ? (
-        <Card>
-          <CardContent className="py-10 text-center">
-            <p className="flex items-center justify-center gap-2 font-medium"><CircleX className="size-4 text-destructive" /> Filled — there is no vacancy in <span lang="mr">{taluka}</span> taluka right now.</p>
-            <p className="mt-1 text-sm text-muted-foreground">Please choose another taluka above.</p>
-          </CardContent>
-        </Card>
-      ) : (
+      <Heading title={<>{JOB.title} – open positions in {position.district}</>} total={total} />
+      {open.length ? (
         <ul role="list" className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
-          {open.map((o) => (
-            <li key={o.id}>
-              <Card className="h-full">
-                <CardContent className="flex h-full flex-col gap-3">
-                  <div className="flex items-start justify-between gap-2">
-                    <div className="flex min-w-0 items-start gap-2">
-                      <span className="grid size-9 shrink-0 place-items-center rounded-lg bg-primary/10 text-primary"><Building2 className="size-4" /></span>
-                      <div className="min-w-0">
-                        <h3 lang="mr" className="text-lg font-semibold leading-snug text-brand-navy">{o.name}</h3>
-                        <p className="text-xs text-muted-foreground">
-                          {LEVEL_LABEL[o.level]} · <span lang="mr">{LEVEL_LABEL_MR[o.level]}</span>
-                        </p>
-                      </div>
-                    </div>
-                    <Badge className="shrink-0 border-0 bg-success/10 text-success"><CircleCheck /> Open</Badge>
-                  </div>
-                  <dl className="grid gap-1 rounded-lg bg-muted/50 px-3 py-2 text-sm">
-                    <div className="flex gap-2"><dt className="w-16 shrink-0 text-muted-foreground">Post</dt><dd>{JOB.title}</dd></div>
-                    <div className="flex gap-2"><dt className="w-16 shrink-0 text-muted-foreground">Place</dt><dd><span lang="mr">{taluka}</span> taluka, {position.district}</dd></div>
-                  </dl>
-                  <div className="mt-auto pt-1">
-                    <Button asChild className="w-full">
-                      <Link href={`/jobs/${position.slug}/apply?office=${o.id}`}>
-                        Apply <ArrowRight />
-                      </Link>
-                    </Button>
-                  </div>
-                </CardContent>
-              </Card>
-            </li>
+          {open.map((t) => (
+            <PositionCard
+              key={t.name} name={placeLabel(t.name)} district={position.district} taluka={placeLabel(t.name)}
+              href={`/jobs?district=${position.slug}&taluka=${encodeURIComponent(t.name)}#positions`} cta="View positions"
+            />
           ))}
         </ul>
+      ) : (
+        <Filled where={position.district} />
       )}
     </section>
+  );
+}
+
+/** District and taluka chosen: one card per vacant dispensary, each with Apply. */
+export function Positions({ position, taluka, offices }: { position: JobPosition; taluka: string; offices: Office[] }) {
+  const open = offices.filter((o) => o.vacant);
+  return (
+    <section id="positions" aria-labelledby="positions-heading" className="scroll-mt-6 space-y-4">
+      <Heading title={<>{JOB.title} – open positions in {placeLabel(taluka)} taluka, {position.district}</>} total={open.length} />
+      {open.length ? (
+        <ul role="list" className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
+          {open.map((o) => (
+            <PositionCard
+              key={o.id} name={placeLabel(o.name)} badge={LEVEL_LABEL[o.level].replace(" dispensary", "")} district={position.district} taluka={placeLabel(taluka)}
+              href={`/jobs/${position.slug}/apply?office=${o.id}`} cta="Apply"
+            />
+          ))}
+        </ul>
+      ) : (
+        <Filled where={`${placeLabel(taluka)} taluka`} />
+      )}
+    </section>
+  );
+}
+
+function Filled({ where }: { where: string }) {
+  return (
+    <div className="rounded-2xl border bg-card py-10 text-center">
+      <p className="flex items-center justify-center gap-2 font-medium"><CircleX className="size-4 text-destructive" /> Filled — there is no vacancy in {where} right now.</p>
+      <p className="mt-1 text-sm text-muted-foreground">Please choose another location above.</p>
+    </div>
   );
 }

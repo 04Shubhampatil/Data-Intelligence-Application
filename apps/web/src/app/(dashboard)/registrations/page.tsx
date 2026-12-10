@@ -9,6 +9,8 @@ import { PageHeader } from "@/components/layout/page-header";
 import { EmptyState } from "@/components/empty-state";
 import { requireUser } from "@/server/auth/session";
 import { formatDateTime } from "@/lib/format";
+import { REGISTRATIONS_PAGE_ENABLED } from "@/lib/rbac";
+import { notFound } from "next/navigation";
 import { rejectRegistrationAction } from "./actions";
 
 export const metadata: Metadata = { title: "Registrations" };
@@ -22,6 +24,7 @@ type Status = (typeof TABS)[number]["key"];
 
 export default async function RegistrationsPage({ searchParams }: PageProps<"/registrations">) {
   await requireUser("candidates:create");
+  if (!REGISTRATIONS_PAGE_ENABLED) notFound();
   const sp = await searchParams;
   const status: Status = TABS.some((t) => t.key === sp.status) ? (sp.status as Status) : "PENDING";
 

@@ -1,9 +1,8 @@
+import { REGISTRATIONS_PAGE_ENABLED } from "@/lib/rbac";
 import type { Metadata } from "next";
 import Link from "next/link";
-import { ArrowLeft } from "lucide-react";
+import { ArrowLeft, UserPlus } from "lucide-react";
 import { prisma } from "@di/db";
-import { Button } from "@/components/ui/button";
-import { PageHeader } from "@/components/layout/page-header";
 import { requireUser } from "@/server/auth/session";
 import { getOrgTree } from "@/server/services/onboarding.service";
 import { EmployeeWizard, type RegistrationPrefill } from "./employee-wizard";
@@ -33,17 +32,24 @@ export default async function NewEmployeePage({ searchParams }: PageProps<"/cand
 
   return (
     <>
-      <PageHeader
-        title="Add employee"
-        description={registration ? `Completing the registration from ${registration.fullName}.` : "Register a new employee in Data Intelligence. Nothing is sent to MahaHRD."}
-        actions={
-          <Button variant="outline" asChild>
-            <Link href={registration ? "/registrations" : "/candidates"}>
-              <ArrowLeft /> {registration ? "Registrations" : "Resource Records"}
-            </Link>
-          </Button>
-        }
-      />
+      <div className="mb-6 space-y-4">
+        <Link href={registration && REGISTRATIONS_PAGE_ENABLED ? "/registrations" : "/candidates"} className="inline-flex items-center gap-1.5 text-sm font-medium text-muted-foreground transition-colors hover:text-primary">
+          <ArrowLeft className="size-4" aria-hidden /> {registration && REGISTRATIONS_PAGE_ENABLED ? "Registrations" : "Resource Records"}
+        </Link>
+        <div className="flex items-center gap-4 rounded-2xl bg-gradient-to-r from-card to-primary/10 p-5 shadow-card ring-1 ring-border/70 sm:gap-5 sm:p-6">
+          <span className="grid size-14 shrink-0 place-items-center rounded-2xl bg-primary/10 text-primary sm:size-16">
+            <UserPlus className="size-7" aria-hidden />
+          </span>
+          <div className="min-w-0">
+            <h1 className="text-2xl font-bold tracking-tight text-brand-navy sm:text-3xl">Add employee</h1>
+            <p className="mt-1 text-sm text-muted-foreground sm:text-base">
+              {registration
+                ? `Completing the registration from ${registration.fullName}.`
+                : "Enter the candidate's basic details, choose the post, and generate a unique application link."}
+            </p>
+          </div>
+        </div>
+      </div>
       {registration ? (
         <EmployeeWizard org={org} registration={registration} />
       ) : (

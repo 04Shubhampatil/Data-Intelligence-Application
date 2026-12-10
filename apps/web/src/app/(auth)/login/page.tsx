@@ -7,10 +7,10 @@ export default async function LoginPage({ searchParams }: PageProps<"/login">) {
   const sp = await searchParams;
   const callbackUrl = typeof sp.callbackUrl === "string" ? sp.callbackUrl : undefined;
   return (
-    <div className="space-y-8">
-      <div className="space-y-2">
-        <h2 className="text-2xl font-bold tracking-tight text-brand-navy">Welcome back</h2>
-        <p className="text-sm text-muted-foreground">Sign in with your administrator account.</p>
+    <div className="space-y-9">
+      <div className="space-y-2.5">
+        <h2 className="text-3xl font-bold tracking-tight text-brand-navy">Welcome back</h2>
+        <p className="text-[15px] text-muted-foreground">Sign in with your administrator account.</p>
       </div>
       <LoginForm callbackUrl={callbackUrl} reset={sp.reset === "1"} ended={sp.ended === "1"} />
     </div>

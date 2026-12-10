@@ -82,7 +82,9 @@ const viewAll = (href: string) => (
 );
 
 export default async function DashboardPage({ searchParams }: PageProps<"/">) {
-  const user = await requireUser("dashboard:read");
+  const user = await requireUser();
+  if (user.role === "HR") redirect(homeFor(user.role));
+  if (!hasPermission(user.permissions, "dashboard:read")) redirect("/403");
   // District roles have their own dashboards (design §6); the global dashboard stays for global roles.
   const home = homeFor(user.role);
   if (home !== "/") redirect(home);

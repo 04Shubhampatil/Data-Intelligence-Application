@@ -109,6 +109,6 @@ export const JOB_TOTALS = JOB_POSITIONS.reduce(
   { state: { sanctioned: 0, working: 0, vacant: 0 }, local: { sanctioned: 0, working: 0, vacant: 0 } },
 );
 
-export const APPLICATION_STATUSES = ["PENDING", "SHORTLISTED", "SELECTED", "REJECTED"] as const;
+export const APPLICATION_STATUSES = ["PENDING", "UNDER_REVIEW", "SHORTLISTED", "SELECTED", "REJECTED"] as const;
 export type ApplicationStatus = (typeof APPLICATION_STATUSES)[number];
-export const STATUS_LABEL: Record<ApplicationStatus, string> = { PENDING: "New", SHORTLISTED: "Shortlisted", SELECTED: "Selected", REJECTED: "Rejected" };
+export const STATUS_LABEL: Record<ApplicationStatus, string> = { PENDING: "Submitted", UNDER_REVIEW: "Under Review", SHORTLISTED: "Shortlisted", SELECTED: "Selected", REJECTED: "Rejected" };

@@ -1,9 +1,9 @@
 import { describe, expect, it } from "vitest";
-import { DEFAULT_ROLE_PERMISSIONS, PERMISSIONS, ROLE_NAMES, validateDistrictAssignment } from "@di/db/permissions";
+import { DEFAULT_ROLE_PERMISSIONS, PERMISSIONS, ROLE_NAMES, isReservedFor, validateDistrictAssignment } from "@di/db/permissions";
 
 describe("district roles", () => {
-  it("defines five roles and Super Admin has every permission", () => {
-    expect(ROLE_NAMES).toEqual(["SUPER_ADMIN", "ADMIN", "DISTRICT_ADMIN", "DISTRICT_VIEWER", "VIEWER"]);
+  it("includes HR and gives Super Admin every permission", () => {
+    expect(ROLE_NAMES).toEqual(["SUPER_ADMIN", "ADMIN", "DISTRICT_ADMIN", "DISTRICT_VIEWER", "VIEWER", "HR"]);
     expect([...DEFAULT_ROLE_PERMISSIONS.SUPER_ADMIN].sort()).toEqual([...PERMISSIONS].sort());
   });
 
@@ -35,5 +35,19 @@ describe("district roles", () => {
     expect(validateDistrictAssignment("ADMIN", 1)).toMatch(/global/);
     expect(validateDistrictAssignment("VIEWER", 0)).toBeNull();
     expect(validateDistrictAssignment("VIEWER", 2)).toBeNull();
+    expect(validateDistrictAssignment("HR", 0)).toBeNull();
+    expect(validateDistrictAssignment("HR", 1)).toMatch(/global/);
+  });
+
+  it("keeps HR scoped to job application review only and leaves other roles unchanged", () => {
+    expect(DEFAULT_ROLE_PERMISSIONS.HR).toEqual(["applications:review_assigned"]);
+    for (const role of ["ADMIN", "DISTRICT_ADMIN", "DISTRICT_VIEWER", "VIEWER"] as const) {
+      expect(DEFAULT_ROLE_PERMISSIONS[role]).not.toContain("applications:review_assigned");
+      expect(isReservedFor(role, "applications:review_assigned")).toBe(true);
+    }
+    expect(isReservedFor("HR", "applications:review_assigned")).toBe(false);
+    for (const p of ["settings:read", "settings:write", "users:manage", "users:manage_district", "districts:assign", "candidates:read", "sync:run", "audit:read"] as const) {
+      expect(isReservedFor("HR", p)).toBe(true);
+    }
   });
 });

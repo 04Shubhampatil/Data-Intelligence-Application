@@ -11,6 +11,7 @@ import { applicationSchema, formToObject } from "@/lib/validation/onboarding";
 import { findPosition } from "@/lib/jobs";
 import { openOffice } from "@/lib/jobs-offices";
 import type { EmployeeFormState } from "@/app/(dashboard)/candidates/new/actions";
+import { candidateSession } from "@/server/auth/candidate-session";
 
 async function clientIp() {
   const h = await headers();
@@ -30,7 +31,11 @@ export async function applyAction(_prev: EmployeeFormState, formData: FormData):
   // Honeypot filled: pretend success and store nothing.
   if (String(formData.get("website") ?? "") !== "") return { ok: true };
 
-  const parsed = applicationSchema.safeParse(formToObject(formData));
+  // Signed in to the candidate portal: the application always goes to the OTP-verified mobile, whatever was typed.
+  const session = await candidateSession();
+  const answers = formToObject(formData);
+  if (session) answers.mobile = session.mobile;
+  const parsed = applicationSchema.safeParse(answers);
   const { uploads, fieldErrors: fileErrors } = await readUploads(formData);
   if (!parsed.success || Object.keys(fileErrors).length) {
     const fieldErrors: Record<string, string> = {};
@@ -50,7 +55,7 @@ export async function applyAction(_prev: EmployeeFormState, formData: FormData):
 
   let saved: { id: string; reference: string };
   try {
-    saved = await submitApplication(input, office, uploads);
+    saved = await submitApplication(input, office, uploads, undefined, !!session);
   } catch (e) {
     if (e instanceof JobOfficeFilledError) return { error: e.message };
     if ((e as { code?: string }).code === "P2002") return { error: DUPLICATE, fieldErrors: { mobile: "Already applied for this post" } };
@@ -61,5 +66,8 @@ export async function applyAction(_prev: EmployeeFormState, formData: FormData):
   revalidatePath("/jobs");
   revalidatePath("/");
   revalidatePath("/applications");
+  revalidatePath("/applications/hr");
+  revalidatePath("/candidate");
+  revalidatePath("/candidate/applications");
   return { ok: true, reference: saved.reference };
 }

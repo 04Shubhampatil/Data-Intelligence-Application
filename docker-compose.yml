@@ -54,7 +54,10 @@ services:
     build: { context: ., dockerfile: docker/web.Dockerfile }
     image: data-intelligence/web
     restart: unless-stopped
-    environment: *app-env
+    environment:
+      <<: *app-env
+      CANDIDATE_SMS_WEBHOOK_URL: ${CANDIDATE_SMS_WEBHOOK_URL:-}
+      CANDIDATE_SMS_WEBHOOK_TOKEN: ${CANDIDATE_SMS_WEBHOOK_TOKEN:-}
     expose: ["3000"]
     volumes:
       - files_data:/repo/data/files

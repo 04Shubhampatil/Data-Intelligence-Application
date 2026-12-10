@@ -12,6 +12,7 @@ export const PERMISSIONS = [
   "candidates:read_category",
   "candidates:read_salary",
   "candidates:create", // Add employee form + public registration queue (2026-12-02)
+  "applications:review_assigned",
   "attendance:read",
   "tickets:read",
   "reports:read",
@@ -52,6 +53,7 @@ export const PERMISSION_LABELS: Record<Permission, string> = {
   "candidates:read_category": "See religion, caste and disability",
   "candidates:read_salary": "See previous employers' salary",
   "candidates:create": "Add employees and handle public registrations",
+  "applications:review_assigned": "Review job applications across all districts",
   "attendance:read": "See attendance",
   "tickets:read": "See support tickets",
   "reports:read": "View reports",
@@ -77,7 +79,7 @@ export const PERMISSION_LABELS: Record<Permission, string> = {
   "messages:reply": "Reply to district messages",
 };
 
-export const ROLE_NAMES = ["SUPER_ADMIN", "ADMIN", "DISTRICT_ADMIN", "DISTRICT_VIEWER", "VIEWER"] as const;
+export const ROLE_NAMES = ["SUPER_ADMIN", "ADMIN", "DISTRICT_ADMIN", "DISTRICT_VIEWER", "VIEWER", "HR"] as const;
 export type RoleName = (typeof ROLE_NAMES)[number];
 
 export const ROLE_LABELS: Record<RoleName, string> = {
@@ -86,6 +88,7 @@ export const ROLE_LABELS: Record<RoleName, string> = {
   DISTRICT_ADMIN: "District Admin",
   DISTRICT_VIEWER: "District Viewer",
   VIEWER: "Viewer",
+  HR: "HR",
 };
 
 export const ROLE_DESCRIPTIONS: Record<RoleName, string> = {
@@ -94,6 +97,7 @@ export const ROLE_DESCRIPTIONS: Record<RoleName, string> = {
   DISTRICT_ADMIN: "Assigned districts: full employee profiles, monitor reviews, message viewers, district reports",
   DISTRICT_VIEWER: "One assigned district: review candidates and read messages",
   VIEWER: "Read-only access to records, reports and the assistant",
+  HR: "Review job applications across all districts",
 };
 
 /**
@@ -119,6 +123,8 @@ export function isSuperAdminOnly(p: string): boolean {
 /** True when `role` may never hold `p` (used by the session filter and the Roles settings). */
 export function isReservedFor(role: string, p: string): boolean {
   if (role === "SUPER_ADMIN") return false;
+  if (role === "HR") return p !== "applications:review_assigned";
+  if (p === "applications:review_assigned") return true;
   if (isSuperAdminOnly(p)) return true;
   return (DECISION_PERMISSIONS as readonly string[]).includes(p) && !isDecisionRole(role);
 }
@@ -163,6 +169,7 @@ export const DEFAULT_ROLE_PERMISSIONS: Record<RoleName, readonly Permission[]> =
     "dashboard:read", "candidates:read", "assistant:use", "documents:read", "reviews:read", "messages:read", "messages:reply", "attendance:read",
   ],
   VIEWER: ["dashboard:read", "candidates:read", "reports:read", "assistant:use", "documents:read", "reviews:read"],
+  HR: ["applications:review_assigned"],
 };
 
 /** District assignment rules per role. */
@@ -172,6 +179,7 @@ export const ROLE_DISTRICT_RULES: Record<RoleName, { min: number; max: number | 
   DISTRICT_ADMIN: { min: 1, max: null },
   DISTRICT_VIEWER: { min: 1, max: 1 },
   VIEWER: { min: 0, max: null }, // optional narrowing
+  HR: { min: 0, max: 0 },
 };
 
 export function isRoleName(v: unknown): v is RoleName {

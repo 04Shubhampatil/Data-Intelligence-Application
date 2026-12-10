@@ -22,6 +22,12 @@ export function rateLimit(key: string, limit: number, windowMs: number, now = Da
   return { ok, remaining: Math.max(0, limit - bucket.count), retryAfterMs: ok ? 0 : bucket.resetAt - now };
 }
 
+/** True when `key` has already used up `limit` in its current window. Does not count as a hit. */
+export function isRateLimited(key: string, limit: number, now = Date.now()): boolean {
+  const bucket = buckets.get(key);
+  return !!bucket && bucket.resetAt > now && bucket.count >= limit;
+}
+
 let lastSweep = 0;
 function sweep(now: number) {
   if (now - lastSweep < 60_000) return;

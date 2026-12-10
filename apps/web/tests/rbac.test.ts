@@ -35,7 +35,8 @@ describe("default roles", () => {
   it("nav is filtered per role", () => {
     const viewerNav = navFor(DEFAULT_ROLE_PERMISSIONS.VIEWER, "VIEWER").map((i) => i.href);
     expect(viewerNav).toEqual(["/", "/candidates", "/reports"]);
-    expect(navFor(DEFAULT_ROLE_PERMISSIONS.SUPER_ADMIN, "SUPER_ADMIN")).toHaveLength(9); // incl. Registrations (2026-12-02) and Job applications (2026-12-03)
+    expect(navFor(DEFAULT_ROLE_PERMISSIONS.SUPER_ADMIN, "SUPER_ADMIN")).toHaveLength(8); // incl. Job applications (2026-12-03); Registrations hidden (2026-12-09)
+    expect(navFor(DEFAULT_ROLE_PERMISSIONS.SUPER_ADMIN, "SUPER_ADMIN").map((i) => i.href)).not.toContain("/registrations");
     // District roles see their own dashboard instead of the global one.
     expect(navFor(DEFAULT_ROLE_PERMISSIONS.DISTRICT_VIEWER, "DISTRICT_VIEWER").map((i) => i.href)).toEqual(["/review", "/candidates", "/messages"]);
     expect(navFor(DEFAULT_ROLE_PERMISSIONS.DISTRICT_ADMIN, "DISTRICT_ADMIN").map((i) => i.href)).toEqual(["/district", "/candidates", "/verified-records", "/messages", "/reports"]);
@@ -53,6 +54,8 @@ describe("default roles", () => {
     expect(homeFor("DISTRICT_ADMIN")).toBe("/district");
     expect(homeFor("DISTRICT_VIEWER")).toBe("/review");
     expect(homeFor("ADMIN")).toBe("/");
+    expect(homeFor("HR")).toBe("/applications/hr");
+    expect(navFor(DEFAULT_ROLE_PERMISSIONS.HR, "HR").map((i) => i.href)).toEqual(["/applications/hr"]);
   });
 
   it("district dashboards are gated by role, not only by permission", () => {
@@ -87,5 +90,6 @@ describe("districtScopeFor", async () => {
   });
   it("leaves global roles unrestricted", () => {
     for (const r of ["SUPER_ADMIN", "ADMIN", "VIEWER"]) expect(districtScopeFor(r, [])).toEqual([]);
+    expect(districtScopeFor("HR", ["d1", "d2"])).toEqual([]);
   });
 });

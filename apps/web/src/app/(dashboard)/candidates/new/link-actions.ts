@@ -10,6 +10,8 @@ import { checkOrgChoice } from "@/server/services/onboarding.service";
 import { findPosition, JOB_POSITIONS } from "@/lib/jobs";
 import { findOffice } from "@/lib/jobs-offices";
 import { isJobOfficeAvailable } from "@/server/services/job-vacancy.service";
+import { districtInScope } from "@/server/auth/scope";
+import { BASE_PATH, withBase } from "@/lib/base-path";
 
 export type CandidateLinkState = { ok?: boolean; link?: string; error?: string; fieldErrors?: Record<string, string> } | undefined;
 
@@ -47,7 +49,7 @@ export async function createCandidateLinkAction(_prev: CandidateLinkState, formD
   if (orgError) return { error: orgError };
 
   const district = await prisma.district.findUnique({ where: { id: data.districtId }, select: { id: true, name: true } });
-  if (!district) return { error: "Choose a valid district.", fieldErrors: { districtId: "Choose a district" } };
+  if (!district || !districtInScope(user, district.id)) return { error: "Choose a valid district.", fieldErrors: { districtId: "Choose a district" } };
   const positionSlug = districtNameToSlug(district.name);
   const position = positionSlug ? findPosition(positionSlug) : undefined;
   const office = findOffice(data.officeId);
@@ -59,29 +61,40 @@ export async function createCandidateLinkAction(_prev: CandidateLinkState, formD
   }
 
   const fullName = `${data.firstName} ${data.lastName}`.replace(/\s+/g, " ").trim();
-  const reg = await prisma.candidateRegistration.create({
-    data: {
-      departmentHeadId: data.departmentHeadId,
-      departmentId: data.departmentId,
-      subProjectId: data.subProjectId || null,
-      designationId: data.designationId,
-      prefix: data.prefix,
-      firstName: data.firstName,
-      lastName: data.lastName,
-      fatherName: data.fatherName,
-      aadhaarLast4: data.aadhaar.slice(-4),
-      districtId: data.districtId,
-      taluka: data.taluka,
-      positionSlug: position.slug,
-      officeId: data.officeId,
-      fullName,
-      mobile: data.mobile,
-    },
-    select: { id: true },
-  });
+  const [, reg] = await prisma.$transaction([
+    prisma.candidateAccount.createMany({ data: [{ mobile: data.mobile }], skipDuplicates: true }),
+    prisma.candidateRegistration.create({
+      data: {
+        departmentHeadId: data.departmentHeadId,
+        departmentId: data.departmentId,
+        subProjectId: data.subProjectId || null,
+        designationId: data.designationId,
+        prefix: data.prefix,
+        firstName: data.firstName,
+        lastName: data.lastName,
+        fatherName: data.fatherName,
+        aadhaarLast4: data.aadhaar.slice(-4),
+        districtId: data.districtId,
+        taluka: data.taluka,
+        positionSlug: position.slug,
+        officeId: data.officeId,
+        fullName,
+        mobile: data.mobile,
+      },
+      select: { id: true },
+    }),
+  ]);
   await audit("REGISTRATION_SUBMIT", { userId: user.id, target: reg.id, metadata: { generatedForCandidate: true, position: position.slug, office: data.officeId } });
   revalidatePath("/registrations");
-  return { ok: true, link: `${process.env.NEXT_PUBLIC_APP_URL ?? "http://localhost:3000"}/register/${reg.id}` };
+  revalidatePath("/applications");
+  revalidatePath("/applications/hr");
+  const path = "/register/" + reg.id;
+  const publicUrl = process.env.NEXT_PUBLIC_APP_URL?.replace(/\/+$/, "");
+  // NEXT_PUBLIC_APP_URL may be the bare origin or already include the base path; the link must carry it exactly once.
+  const link = publicUrl
+    ? (BASE_PATH && !publicUrl.endsWith(BASE_PATH) ? publicUrl + withBase(path) : publicUrl + path)
+    : new URL(withBase(path), process.env.AUTH_URL || "http://localhost:3000").href;
+  return { ok: true, link };
 }
 
 function districtNameToSlug(name: string) {

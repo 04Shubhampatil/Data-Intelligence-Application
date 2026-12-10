@@ -24,6 +24,7 @@ async function actorForUserManagement(): Promise<CurrentUser> {
 }
 
 function assignableRoles(actor: CurrentUser): RoleName[] {
+  if (actor.role === "SUPER_ADMIN") return ["ADMIN", "DISTRICT_ADMIN", "DISTRICT_VIEWER", "VIEWER", "HR"];
   if (hasPermission(actor.permissions, "users:manage")) return ["ADMIN", "DISTRICT_ADMIN", "DISTRICT_VIEWER", "VIEWER"];
   if (hasPermission(actor.permissions, "users:manage_district")) return ["DISTRICT_VIEWER"];
   return [];
@@ -42,6 +43,7 @@ async function editableTarget(actor: CurrentUser, userId: string) {
   if (!target) return { error: "User not found." } as const;
   if (target.id === actor.id) return { error: "You can't change your own account here." } as const;
   if (target.role.name === "SUPER_ADMIN") return { error: "Super Admin accounts can't be changed from this screen." } as const;
+  if (target.role.name === "HR" && actor.role !== "SUPER_ADMIN") return { error: "Only a Super Admin can manage HR accounts." } as const;
   if (!hasPermission(actor.permissions, "users:manage")) {
     const inReach = target.role.name === "DISTRICT_VIEWER" && target.districtAssignments.every((a) => actor.districtScopeIds.includes(a.districtId));
     if (!inReach) return { error: "You can only manage District Viewers in your own districts." } as const;
@@ -90,6 +92,7 @@ export async function setUserRoleAction(userId: string, role: string): Promise<U
   if (!isRoleName(role) || !assignableRoles(actor).includes(role)) return { error: "You can't assign that role." };
   const t = await editableTarget(actor, uid);
   if ("error" in t) return { error: t.error };
+  if (role === "HR" || t.target.role.name === "HR") return { error: "Choose HR when creating a dedicated account." };
   const ruleError = validateDistrictAssignment(role, t.target.districtAssignments.length);
   if (ruleError) return { error: `${ruleError} Set the districts first.` };
   const roleRow = await prisma.role.findUniqueOrThrow({ where: { name: role } });
@@ -106,6 +109,7 @@ export async function setUserDistrictsAction(userId: string, districts: string[]
   const t = await editableTarget(actor, uid);
   if ("error" in t) return { error: t.error };
   const role = t.target.role.name;
+  if (role === "HR") return { error: "HR accounts have access across all districts." };
   const ruleError = isRoleName(role) ? validateDistrictAssignment(role, dIds.length) : "Unknown role";
   if (ruleError) return { error: ruleError };
   const reachError = allowedDistricts(actor, dIds);
@@ -160,10 +164,12 @@ export async function resetUserPasswordAction(_prev: UserActionState, formData: 
 
 export async function setRolePermissionAction(roleName: string, permission: string, enabled: boolean): Promise<UserActionState> {
   const actor = await requireUser("users:manage");
-  if (!isRoleName(roleName) || roleName === "SUPER_ADMIN") return { error: "Super Admin permissions can't be changed." };
+  if (!isRoleName(roleName) || roleName === "SUPER_ADMIN") return { error: "This role has fixed permissions." };
+  if (roleName === "HR" && actor.role !== "SUPER_ADMIN") return { error: "Only a Super Admin can manage HR permissions." };
   const { isPermission, parsePermissions } = await import("@di/db");
   if (!isPermission(permission)) return { error: "Unknown permission." };
   const { isReservedFor } = await import("@di/db/permissions");
+  if (roleName === "HR" && permission !== "applications:review_assigned") return { error: "HR permissions are limited to job application review." };
   if (enabled && isReservedFor(roleName, permission)) return { error: "That permission is reserved: decisions for the Super Admin and District Admins, confirmations and review comments for the Super Admin." };
   const role = await prisma.role.findUniqueOrThrow({ where: { name: roleName } });
   const current = new Set(parsePermissions(role.permissions));

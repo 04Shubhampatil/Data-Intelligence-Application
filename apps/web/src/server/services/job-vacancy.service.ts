@@ -1,6 +1,6 @@
 import "server-only";
 import { prisma } from "@di/db";
-import { ALL_OFFICES, TALUKA_OPTIONS, withVacancyClaims } from "@/lib/jobs-offices";
+import { ALL_OFFICES, TALUKA_OPTIONS, findOffice, withVacancyClaims } from "@/lib/jobs-offices";
 
 export async function getJobVacancySnapshot() {
   const claims = await prisma.jobOfficeClaim.findMany({ select: { officeId: true } });
@@ -30,5 +30,7 @@ export async function getJobVacancySnapshot() {
 }
 
 export async function isJobOfficeAvailable(officeId: string) {
+  const office = findOffice(officeId);
+  if (!office?.vacant) return false;
   return !(await prisma.jobOfficeClaim.findUnique({ where: { officeId }, select: { officeId: true } }));
 }

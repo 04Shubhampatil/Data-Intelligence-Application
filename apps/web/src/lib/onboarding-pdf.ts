@@ -258,7 +258,7 @@ function writePdf(pages: { jpeg: Uint8Array; w: number; h: number }[], title: st
   obj(1, () => push("<< /Type /Catalog /Pages 2 0 R >>"));
   obj(2, () => push(`<< /Type /Pages /Count ${n} /Kids [${pages.map((_, i) => `${pageId(i)} 0 R`).join(" ")}] >>`));
   const safeTitle = title.replace(/[^\x20-\x7E]/g, "").replace(/[()\\]/g, "");
-  obj(3, () => push(`<< /Title (${safeTitle}) /Producer (Data Intelligence) /CreationDate (D:${new Date().toISOString().replace(/[-:T]/g, "").slice(0, 14)}) >>`));
+  obj(3, () => push(`<< /Title (${safeTitle}) /Producer (Resource Data) /CreationDate (D:${new Date().toISOString().replace(/[-:T]/g, "").slice(0, 14)}) >>`));
   pages.forEach((pg, i) => {
     const id = pageId(i);
     const content = `q ${PW} 0 0 ${PH} 0 0 cm /Im0 Do Q`;
@@ -344,14 +344,18 @@ export function collectFormBlocks(form: HTMLFormElement, steps: readonly { title
         label = labelFor(picker);
         value = f.value.split(",").filter(Boolean).join(", ");
       } else if (f.type === "file") {
-        value = f.files?.[0]?.name ? `Attached: ${f.files[0].name}` : "";
+        const name = f.files?.[0]?.name ?? f.dataset.savedFile;
+        value = name ? "Attached: " + name : "";
       } else if (f.tagName === "SELECT") {
         const s = f as unknown as HTMLSelectElement;
         value = s.value ? (s.selectedOptions[0]?.text ?? s.value) : "";
       } else {
         value = f.value;
       }
-      if (f.name === "aadhaarNo" && value) value = `XXXX XXXX ${value.replace(/\s+/g, "").slice(-4)}`;
+      if (f.name === "aadhaarNo") {
+        const last4 = value ? value.replace(/\s+/g, "").slice(-4) : f.dataset.savedAadhaar;
+        value = last4 ? "XXXX XXXX " + last4 : "";
+      }
       if (!label) continue;
       rows.push([label, value.trim()]);
     }

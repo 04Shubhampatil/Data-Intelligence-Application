@@ -28,4 +28,41 @@ describe("candidate OTP verification sessions", () => {
     expect(isCandidateOtpSessionValid(token, "registration-1", "9876543210", now + 31 * 60_000)).toBe(false);
     expect(isCandidateOtpSessionValid("invalid", "registration-1", "9876543210", now)).toBe(false);
   });
+
+  it("never hands out the fixed test OTP in production, even when CANDIDATE_TEST_OTP=true", async () => {
+    const { issueCandidateOtp } = await import("@/server/services/candidate-otp.service");
+    const saved = { node: process.env.NODE_ENV, test: process.env.CANDIDATE_TEST_OTP, hook: process.env.CANDIDATE_SMS_WEBHOOK_URL };
+    const env = process.env as Record<string, string | undefined>;
+    try {
+      delete env.CANDIDATE_SMS_WEBHOOK_URL;
+      env.CANDIDATE_TEST_OTP = "true";
+      env.NODE_ENV = "production";
+      await expect(issueCandidateOtp("9876543210")).rejects.toThrow(/not configured/);
+      env.CANDIDATE_TEST_OTP_IN_PRODUCTION = "yes";
+      await expect(issueCandidateOtp("9876543210")).rejects.toThrow(/not configured/);
+      env.NODE_ENV = "test";
+      await expect(issueCandidateOtp("9876543210")).resolves.toEqual({ code: TEST_CANDIDATE_OTP, testingOtp: TEST_CANDIDATE_OTP });
+    } finally {
+      env.NODE_ENV = saved.node;
+      delete env.CANDIDATE_TEST_OTP_IN_PRODUCTION;
+      if (saved.test === undefined) delete env.CANDIDATE_TEST_OTP; else env.CANDIDATE_TEST_OTP = saved.test;
+      if (saved.hook !== undefined) env.CANDIDATE_SMS_WEBHOOK_URL = saved.hook;
+    }
+  });
+
+  it("allows the test OTP in production only with the explicit CANDIDATE_TEST_OTP_IN_PRODUCTION=true switch", async () => {
+    const { issueCandidateOtp } = await import("@/server/services/candidate-otp.service");
+    const saved = { node: process.env.NODE_ENV, hook: process.env.CANDIDATE_SMS_WEBHOOK_URL };
+    const env = process.env as Record<string, string | undefined>;
+    try {
+      delete env.CANDIDATE_SMS_WEBHOOK_URL;
+      env.NODE_ENV = "production";
+      env.CANDIDATE_TEST_OTP_IN_PRODUCTION = "true";
+      await expect(issueCandidateOtp("9876543210")).resolves.toEqual({ code: TEST_CANDIDATE_OTP, testingOtp: TEST_CANDIDATE_OTP });
+    } finally {
+      env.NODE_ENV = saved.node;
+      delete env.CANDIDATE_TEST_OTP_IN_PRODUCTION;
+      if (saved.hook !== undefined) env.CANDIDATE_SMS_WEBHOOK_URL = saved.hook;
+    }
+  });
 });

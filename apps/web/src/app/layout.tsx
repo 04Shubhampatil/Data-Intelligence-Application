@@ -9,7 +9,7 @@ const manrope = localFont({ src: "./fonts/manrope-latin.woff2", variable: "--fon
 const geistMono = localFont({ src: "./fonts/geist-mono-latin.woff2", variable: "--font-geist-mono", weight: "100 900", display: "swap" });
 
 export const metadata: Metadata = {
-  title: { default: "Data Intelligence", template: "%s · Data Intelligence" },
+  title: { default: "Resource Data", template: "%s · Resource Data" },
   description: "Employee and candidate data intelligence for administrators",
   robots: { index: false, follow: false },
 };

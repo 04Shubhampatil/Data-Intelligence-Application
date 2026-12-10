@@ -1,6 +1,7 @@
 "use client";
 
 import { useActionState, useEffect, useState, useTransition } from "react";
+import Link from "next/link";
 import { CalendarClock, Loader2, Pause, Play, Plus, Trash2, Zap } from "lucide-react";
 import { toast } from "sonner";
 // Browser component: import the schedule helpers only, never the "@di/core" barrel (it re-exports server-only fs/crypto modules).
@@ -87,7 +88,7 @@ function ScheduleItem({ s, canRun }: { s: ScheduleRow; canRun: boolean }) {
           <p className="mt-1 text-xs">
             Last result: <SyncStatusBadge status={s.lastStatus} />{" "}
             {s.lastJobId && (
-              <a href={`/sync/${s.lastJobId}`} className="text-primary hover:underline">details</a>
+              <Link href={`/sync/${s.lastJobId}`} className="text-primary hover:underline">details</Link>
             )}
           </p>
         )}

@@ -4,10 +4,11 @@ import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
 const hasDb = !!process.env.DATABASE_URL;
 const TAG = `zzusr${Date.now()}`;
 let actorId = "";
+let actorRole = "SUPER_ADMIN";
 
 vi.mock("next/cache", () => ({ revalidatePath: () => {} }));
 vi.mock("@/server/auth/session", () => ({
-  requireUser: async () => ({ id: actorId, username: `${TAG}-actor`, name: "Actor", role: "SUPER_ADMIN", permissions: ["users:manage", "districts:assign"], districtScopeIds: [] }),
+  requireUser: async () => ({ id: actorId, username: `${TAG}-actor`, name: "Actor", role: actorRole, permissions: ["users:manage", "districts:assign"], districtScopeIds: [] }),
 }));
 
 const form = (o: Record<string, string>) => {
@@ -19,7 +20,7 @@ const form = (o: Record<string, string>) => {
 describe.skipIf(!hasDb)("user management (MySQL)", async () => {
   const { prisma } = await import("@di/db");
   const bcrypt = (await import("bcryptjs")).default;
-  const { createUserAction, setUserActiveAction, setUserRoleAction, resetUserPasswordAction } = await import("@/app/(dashboard)/settings/user-actions");
+  const { createUserAction, setRolePermissionAction, setUserActiveAction, setUserDistrictsAction, setUserRoleAction, resetUserPasswordAction } = await import("@/app/(dashboard)/settings/user-actions");
 
   beforeAll(async () => {
     const sa = await prisma.role.findUniqueOrThrow({ where: { name: "SUPER_ADMIN" } });
@@ -87,5 +88,32 @@ describe.skipIf(!hasDb)("user management (MySQL)", async () => {
     const otherSa = await prisma.user.create({ data: { username: `${TAG}-sa2`, passwordHash: "x", roleId: sa.id } });
     expect(await setUserRoleAction(otherSa.id, "VIEWER")).toMatchObject({ error: expect.stringContaining("Super Admin") });
     expect(await setUserRoleAction(u.id, "SUPER_ADMIN")).toMatchObject({ error: expect.stringContaining("assign that role") });
+  });
+
+  it("Super Admin manages HR without district assignment while non-Super Admin cannot manage HR", async () => {
+    const d1 = await prisma.district.upsert({ where: { name: `${TAG.toUpperCase()} HR D1` }, update: {}, create: { name: `${TAG.toUpperCase()} HR D1` } });
+    try {
+      expect(await createUserAction(undefined, form({ name: "HR Bad", username: `${TAG}-hr-bad`, password: "ViewerPassw0rd!", role: "HR", districtIds: d1.id }))).toMatchObject({ error: expect.stringContaining("global") });
+      expect(await createUserAction(undefined, form({ name: "HR User", username: `${TAG}-hr`, password: "ViewerPassw0rd!", role: "HR" }))).toMatchObject({ ok: true });
+      const hr = await prisma.user.findUniqueOrThrow({ where: { username: `${TAG}-hr` }, include: { role: true, districtAssignments: true } });
+      expect(hr.role.name).toBe("HR");
+      expect(hr.districtAssignments).toEqual([]);
+      expect(await setUserDistrictsAction(hr.id, [d1.id])).toMatchObject({ error: expect.stringContaining("all districts") });
+      expect(await setUserActiveAction(hr.id, false)).toMatchObject({ ok: true });
+      expect(await setUserActiveAction(hr.id, true)).toMatchObject({ ok: true });
+      expect(await resetUserPasswordAction(undefined, form({ userId: hr.id, password: "HrPassword2026!" }))).toMatchObject({ ok: true });
+
+      expect(await setRolePermissionAction("HR", "settings:read", true)).toMatchObject({ error: expect.any(String) });
+      expect(await setRolePermissionAction("HR", "users:manage", true)).toMatchObject({ error: expect.any(String) });
+
+      actorRole = "ADMIN";
+      expect(await createUserAction(undefined, form({ name: "HR Blocked", username: `${TAG}-hr-blocked`, password: "ViewerPassw0rd!", role: "HR" }))).toMatchObject({ error: expect.any(String) });
+      expect(await setUserActiveAction(hr.id, false)).toMatchObject({ error: expect.stringContaining("Super Admin") });
+      expect(await setRolePermissionAction("HR", "applications:review_assigned", false)).toMatchObject({ error: expect.stringContaining("Super Admin") });
+    } finally {
+      actorRole = "SUPER_ADMIN";
+      await prisma.user.deleteMany({ where: { username: { in: [`${TAG}-hr`, `${TAG}-hr-bad`, `${TAG}-hr-blocked`] } } });
+      await prisma.district.deleteMany({ where: { id: d1.id } });
+    }
   });
 });
